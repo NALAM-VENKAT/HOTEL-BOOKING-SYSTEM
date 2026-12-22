@@ -19,6 +19,7 @@ const protect = asyncHandler(async (req, res, next) => {
   }
   const user = await User.findById(decoded.id).select('-password');
   if (!user) throw new ApiError(401, 'Not authenticated - user no longer exists');
+  if (!user.isActive) throw new ApiError(403, 'This account has been deactivated');
   req.user = user;
   next();
 });

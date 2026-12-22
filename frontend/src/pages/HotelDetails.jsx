@@ -65,11 +65,18 @@ export default function HotelDetails() {
       checkIn,
       checkOut,
       guests: Number(guests),
-      rooms: roomsSelected.map(([roomTypeId, quantity]) => ({
+      rooms: roomsSelected.map(([roomTypeId, quantity], index) => ({
         roomTypeId,
         quantity,
+        // Whole-booking charges (per booking / guest / night) go on the first
+        // room line only; per-room charges apply to every line.
         services: Object.entries(selectedServices)
           .filter(([, qty]) => qty > 0)
+          .filter(([serviceId]) => {
+            const svc = services.find((x) => x._id === serviceId);
+            const perRoom = svc && ['PER_ROOM', 'PER_ROOM_PER_NIGHT'].includes(svc.pricingUnit);
+            return perRoom || index === 0;
+          })
           .map(([serviceId, quantity]) => ({ serviceId, quantity })),
       })),
     };

@@ -15,13 +15,13 @@
 - [x] 6. [run] A booking can still be paid after its hold expired. `payments/payment.controller.js`
 
 ## High
-7. [run] Refund is always 0 when cancelling a paid booking: status is overwritten before it is checked. `cancelBooking`
-8. [run] A pending booking is counted twice (booking + hold): 1 of 5 booked shows 3 available. `inventory-holds/availability.service.js`
-9. [run] Any hotel_admin can read any booking by ID. `getBookingById`
-10. [run] Deactivated users' existing tokens still work. `middlewares/auth.js`
-11. [code] Booking does not check that the room type belongs to the hotel and is active, that the hotel is approved, or that services belong to the hotel and are active. Unknown services are silently skipped. `createBooking`
-12. [code] Selected extras are attached to every room line, so one-off charges are billed once per room type. `frontend/src/pages/HotelDetails.jsx`, `createBooking`
-13. [code] Docker: compose maps 27018 and initiates the replica set as `mongo:27018`, but mongod listens on 27017; the backend would probably fail to connect. `docker-compose.yml`
+- [x] 7. [run] Refund is always 0 when cancelling a paid booking: status is overwritten before it is checked. `cancelBooking`
+- [x] 8. [run] A pending booking is counted twice (booking + hold): 1 of 5 booked shows 3 available. `inventory-holds/availability.service.js`
+- [x] 9. [run] Any hotel_admin can read any booking by ID. `getBookingById`
+- [x] 10. [run] Deactivated users' existing tokens still work. `middlewares/auth.js`
+- [x] 11. [code] Booking does not check that the room type belongs to the hotel and is active, that the hotel is approved, or that services belong to the hotel and are active. Unknown services are silently skipped. `createBooking`
+- [x] 12. [code] Selected extras are attached to every room line, so one-off charges are billed once per room type. `frontend/src/pages/HotelDetails.jsx`, `createBooking`
+- [x] 13. [code] Docker: compose maps 27018 and initiates the replica set as `mongo:27018`, but mongod listens on 27017; the backend would probably fail to connect. `docker-compose.yml`
     Fix: ports `"127.0.0.1:27018:27017"`, replica host `mongo:27017`.
 
 ## Medium

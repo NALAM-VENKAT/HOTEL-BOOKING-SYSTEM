@@ -5,14 +5,14 @@ services:
     image: mongo:7
     restart: unless-stopped
     ports:
-      - "27018:27018"
+      - "127.0.0.1:27018:27017"
     volumes:
       - mongo_data:/data/db
     # single-node replica set so mongoose transactions (used by the
     # inventory-hold service) work out of the box
     command: ["--replSet", "rs0", "--bind_ip_all"]
     healthcheck:
-      test: echo "try { rs.status() } catch (err) { rs.initiate({_id:'rs0',members:[{_id:0,host:'mongo:27018'}]}) }" | mongosh --quiet
+      test: echo "try { rs.status() } catch (err) { rs.initiate({_id:'rs0',members:[{_id:0,host:'mongo:27017'}]}) }" | mongosh --quiet
       interval: 5s
       timeout: 5s
       retries: 10
