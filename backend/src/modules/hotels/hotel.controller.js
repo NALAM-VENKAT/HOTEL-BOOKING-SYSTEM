@@ -20,8 +20,25 @@ function parseNumber(value, label, { min = -Infinity, max = Infinity, integer = 
  * against RoomType.basePricePerNight of the hotel's cheapest room, computed
  * via a lookup aggregation so filters on price/amenities/rating all combine.
  */
+// $lookup stages that attach the cheapest active room price as `fromPrice`
+const fromPriceStages = [
+  {
+    $lookup: {
+      from: 'roomtypes',
+      let: { hotelId: '$_id' },
+      pipeline: [
+        { $match: { $expr: { $and: [{ $eq: ['$hotel', '$$hotelId'] }, { $eq: ['$isActive', true] }] } } },
+        { $sort: { basePricePerNight: 1 } },
+        { $limit: 1 },
+      ],
+      as: 'cheapestRoom',
+    },
+  },
+  { $addFields: { fromPrice: { $ifNull: [{ $arrayElemAt: ['$cheapestRoom.basePricePerNight', 0] }, null] } } },
+];
+
 const searchHotels = asyncHandler(async (req, res) => {
-  const { city, name, minPrice, maxPrice, minRating, amenities, sort } = req.query;
+  const { city, name, q, minPrice, maxPrice, minRating, amenities, sort } = req.query;
   const page = req.query.page === undefined ? 1 : parseNumber(req.query.page, 'page', { min: 1, integer: true });
   const limit = req.query.limit === undefined ? 10 : parseNumber(req.query.limit, 'limit', { min: 1, max: 50, integer: true });
   if (minPrice) parseNumber(minPrice, 'minPrice', { min: 0 });
@@ -31,6 +48,11 @@ const searchHotels = asyncHandler(async (req, res) => {
   const match = { status: 'approved' };
   if (typeof city === 'string' && city) match['location.city'] = new RegExp(escapeRegex(city), 'i');
   if (typeof name === 'string' && name) match.name = new RegExp(escapeRegex(name), 'i');
+  if (typeof q === 'string' && q.trim()) {
+    // free-text search box: matches a hotel name or a city
+    const re = new RegExp(escapeRegex(q.trim()), 'i');
+    match.$or = [{ name: re }, { 'location.city': re }];
+  }
   if (minRating) match.avgRating = { $gte: Number(minRating) };
   if (amenities) {
     const list = String(amenities).split(',').map((a) => a.trim());
@@ -39,19 +61,7 @@ const searchHotels = asyncHandler(async (req, res) => {
 
   const pipeline = [
     { $match: match },
-    {
-      $lookup: {
-        from: 'roomtypes',
-        let: { hotelId: '$_id' },
-        pipeline: [
-          { $match: { $expr: { $and: [{ $eq: ['$hotel', '$$hotelId'] }, { $eq: ['$isActive', true] }] } } },
-          { $sort: { basePricePerNight: 1 } },
-          { $limit: 1 },
-        ],
-        as: 'cheapestRoom',
-      },
-    },
-    { $addFields: { fromPrice: { $ifNull: [{ $arrayElemAt: ['$cheapestRoom.basePricePerNight', 0] }, null] } } },
+    ...fromPriceStages,
   ];
 
   if (minPrice || maxPrice) {
@@ -78,7 +88,12 @@ const searchHotels = asyncHandler(async (req, res) => {
 
 /** GET /api/hotels/featured - admin-curated + top-rated destinations for homepage */
 const getFeaturedHotels = asyncHandler(async (req, res) => {
-  const hotels = await Hotel.find({ status: 'approved', isFeatured: true }).limit(8);
+  const hotels = await Hotel.aggregate([
+    { $match: { status: 'approved', isFeatured: true } },
+    { $limit: 8 },
+    ...fromPriceStages,
+    { $project: { cheapestRoom: 0 } },
+  ]);
   res.json({ success: true, data: hotels });
 });
 

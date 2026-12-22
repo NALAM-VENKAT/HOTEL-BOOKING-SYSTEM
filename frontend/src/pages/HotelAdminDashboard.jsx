@@ -1,56 +1,111 @@
 import React, { useEffect, useState } from 'react';
-import { useAuth } from '../context/AuthContext';
 import {
   registerHotel, addRoomType, addService, getHotelBookings, getHotelAnalytics,
+  getMyHotel, listRoomTypes, listServices, updateRoomType, updateService,
 } from '../api/hotelAdmin';
+import { formatDay } from '../utils/dates';
 
 const TABS = ['Overview', 'Rooms', 'Services', 'Bookings'];
+const UNITS = ['PER_BOOKING', 'PER_ROOM', 'PER_GUEST', 'PER_NIGHT', 'PER_ROOM_PER_NIGHT'];
+const input = 'rounded-lg border border-jade-100 px-3 py-2 text-sm focus:border-jade-400 focus:outline-none';
 
 export default function HotelAdminDashboard() {
-  const { user } = useAuth();
-  const [hotel, setHotel] = useState(user?.managedHotel ? { _id: user.managedHotel } : null);
+  // the property is looked up on the server, so leaving and returning never
+  // shows the registration form again for an owner who already has one
+  const [hotel, setHotel] = useState(null);
+  const [hotelLoading, setHotelLoading] = useState(true);
   const [tab, setTab] = useState('Overview');
   const [analytics, setAnalytics] = useState(null);
   const [bookings, setBookings] = useState([]);
+  const [rooms, setRooms] = useState([]);
+  const [services, setServices] = useState([]);
   const [roomForm, setRoomForm] = useState({ name: '', bedType: 'Double', basePricePerNight: '', totalUnits: '' });
   const [serviceForm, setServiceForm] = useState({ name: '', price: '', pricingUnit: 'PER_BOOKING' });
   const [hotelForm, setHotelForm] = useState({ name: '', city: '', address: '', description: '' });
   const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  // runs an action, reporting success/failure instead of failing silently
+  const run = async (action, success) => {
+    setError('');
+    setMessage('');
+    setSubmitting(true);
+    try {
+      await action();
+      if (success) setMessage(success);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Something went wrong. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const loadRooms = (id) => listRoomTypes(id).then((res) => setRooms(res.data));
+  const loadServices = (id) => listServices(id).then((res) => setServices(res.data));
+
+  useEffect(() => {
+    getMyHotel()
+      .then((res) => setHotel(res.data))
+      .catch((err) => setError(err.response?.data?.message || 'Could not load your property.'))
+      .finally(() => setHotelLoading(false));
+  }, []);
 
   useEffect(() => {
     if (!hotel?._id) return;
-    getHotelAnalytics(hotel._id).then((res) => setAnalytics(res.data)).catch(() => {});
-    getHotelBookings(hotel._id).then((res) => setBookings(res.data)).catch(() => {});
-  }, [hotel]);
+    getHotelAnalytics(hotel._id).then((res) => setAnalytics(res.data)).catch(() => setError('Could not load analytics.'));
+    getHotelBookings(hotel._id).then((res) => setBookings(res.data)).catch(() => setError('Could not load bookings.'));
+    loadRooms(hotel._id).catch(() => setError('Could not load room types.'));
+    loadServices(hotel._id).catch(() => setError('Could not load services.'));
+  }, [hotel?._id]);
 
-  const submitHotel = async (e) => {
+  const submitHotel = (e) => {
     e.preventDefault();
-    const res = await registerHotel({
-      name: hotelForm.name,
-      description: hotelForm.description,
-      location: { city: hotelForm.city, address: hotelForm.address },
-    });
-    setHotel(res.data);
-    setMessage('Property submitted — it will appear once approved by a platform admin.');
+    run(async () => {
+      const res = await registerHotel({
+        name: hotelForm.name,
+        description: hotelForm.description,
+        location: { city: hotelForm.city, address: hotelForm.address },
+      });
+      setHotel(res.data);
+    }, 'Property submitted — it will appear once approved by a platform admin.');
   };
 
-  const submitRoom = async (e) => {
+  const submitRoom = (e) => {
     e.preventDefault();
-    await addRoomType(hotel._id, {
-      ...roomForm,
-      basePricePerNight: Number(roomForm.basePricePerNight),
-      totalUnits: Number(roomForm.totalUnits),
-    });
-    setRoomForm({ name: '', bedType: 'Double', basePricePerNight: '', totalUnits: '' });
-    setMessage('Room type added.');
+    run(async () => {
+      await addRoomType(hotel._id, {
+        ...roomForm,
+        basePricePerNight: Number(roomForm.basePricePerNight),
+        totalUnits: Number(roomForm.totalUnits),
+      });
+      setRoomForm({ name: '', bedType: 'Double', basePricePerNight: '', totalUnits: '' });
+      await loadRooms(hotel._id);
+    }, 'Room type added.');
   };
 
-  const submitService = async (e) => {
+  const submitService = (e) => {
     e.preventDefault();
-    await addService(hotel._id, { ...serviceForm, price: Number(serviceForm.price) });
-    setServiceForm({ name: '', price: '', pricingUnit: 'PER_BOOKING' });
-    setMessage('Service added.');
+    run(async () => {
+      await addService(hotel._id, { ...serviceForm, price: Number(serviceForm.price) });
+      setServiceForm({ name: '', price: '', pricingUnit: 'PER_BOOKING' });
+      await loadServices(hotel._id);
+    }, 'Service added.');
   };
+
+  const saveRoom = (room, changes) =>
+    run(async () => {
+      await updateRoomType(room._id, changes);
+      await loadRooms(hotel._id);
+    }, `${room.name} updated.`);
+
+  const saveService = (svc, changes) =>
+    run(async () => {
+      await updateService(svc._id, changes);
+      await loadServices(hotel._id);
+    }, `${svc.name} updated.`);
+
+  if (hotelLoading) return <div className="py-24 text-center text-ink/40">Loading...</div>;
 
   if (!hotel?._id) {
     return (
@@ -70,11 +125,12 @@ export default function HotelAdminDashboard() {
           <textarea placeholder="Description" value={hotelForm.description}
             onChange={(e) => setHotelForm({ ...hotelForm, description: e.target.value })}
             className="w-full rounded-lg border border-jade-100 px-3 py-2 text-sm focus:border-jade-400 focus:outline-none" rows={3} />
-          <button type="submit" className="w-full rounded-lg bg-jade-500 py-2.5 text-sm font-semibold text-white hover:bg-jade-600">
+          <button type="submit" disabled={submitting} className="w-full rounded-lg bg-jade-500 py-2.5 text-sm font-semibold text-white hover:bg-jade-600">
             Submit for approval
           </button>
         </form>
         {message && <p className="mt-4 text-sm text-jade-700">{message}</p>}
+        {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
       </div>
     );
   }
@@ -93,6 +149,11 @@ export default function HotelAdminDashboard() {
       </div>
 
       {message && <p className="mt-4 text-sm text-jade-700">{message}</p>}
+      {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
+
+      {tab === 'Overview' && (
+        <p className="mt-4 text-sm text-ink/60">{hotel.name} · status: <span className="font-semibold">{hotel.status}</span></p>
+      )}
 
       {tab === 'Overview' && analytics && (
         <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
@@ -111,6 +172,21 @@ export default function HotelAdminDashboard() {
       )}
 
       {tab === 'Rooms' && (
+        <div className="mt-6 space-y-3">
+          {rooms.map((r) => (
+            <EditRow key={r._id} item={r} disabled={submitting}
+              fields={[
+                { key: 'basePricePerNight', label: 'Price / night' },
+                { key: 'totalUnits', label: 'Units' },
+              ]}
+              title={`${r.name} · ${r.bedType}`}
+              onSave={(changes) => saveRoom(r, changes)} />
+          ))}
+          {rooms.length === 0 && <p className="text-ink/40">No room types yet.</p>}
+        </div>
+      )}
+
+      {tab === 'Rooms' && (
         <form onSubmit={submitRoom} className="mt-6 grid grid-cols-2 gap-3 rounded-2xl border border-jade-100 bg-white p-5">
           <input required placeholder="Room type name" value={roomForm.name}
             onChange={(e) => setRoomForm({ ...roomForm, name: e.target.value })}
@@ -119,16 +195,28 @@ export default function HotelAdminDashboard() {
             className="rounded-lg border border-jade-100 px-3 py-2 text-sm focus:border-jade-400 focus:outline-none">
             {['Single', 'Double', 'Queen', 'King', 'Twin'].map((b) => <option key={b}>{b}</option>)}
           </select>
-          <input required type="number" placeholder="Price / night" value={roomForm.basePricePerNight}
+          <input required type="number" min="0" placeholder="Price / night" value={roomForm.basePricePerNight}
             onChange={(e) => setRoomForm({ ...roomForm, basePricePerNight: e.target.value })}
             className="rounded-lg border border-jade-100 px-3 py-2 text-sm focus:border-jade-400 focus:outline-none" />
-          <input required type="number" placeholder="Total units" value={roomForm.totalUnits}
+          <input required type="number" min="0" placeholder="Total units" value={roomForm.totalUnits}
             onChange={(e) => setRoomForm({ ...roomForm, totalUnits: e.target.value })}
             className="col-span-2 rounded-lg border border-jade-100 px-3 py-2 text-sm focus:border-jade-400 focus:outline-none" />
-          <button type="submit" className="col-span-2 rounded-lg bg-jade-500 py-2 text-sm font-semibold text-white hover:bg-jade-600">
+          <button type="submit" disabled={submitting} className="col-span-2 rounded-lg bg-jade-500 py-2 text-sm font-semibold text-white hover:bg-jade-600">
             Add room type
           </button>
         </form>
+      )}
+
+      {tab === 'Services' && (
+        <div className="mt-6 space-y-3">
+          {services.map((sv) => (
+            <EditRow key={sv._id} item={sv} disabled={submitting}
+              fields={[{ key: 'price', label: 'Price' }]}
+              title={`${sv.name} · ${sv.pricingUnit.replace(/_/g, ' ').toLowerCase()}`}
+              onSave={(changes) => saveService(sv, changes)} />
+          ))}
+          {services.length === 0 && <p className="text-ink/40">No services yet.</p>}
+        </div>
       )}
 
       {tab === 'Services' && (
@@ -136,14 +224,14 @@ export default function HotelAdminDashboard() {
           <input required placeholder="Service name" value={serviceForm.name}
             onChange={(e) => setServiceForm({ ...serviceForm, name: e.target.value })}
             className="col-span-2 rounded-lg border border-jade-100 px-3 py-2 text-sm focus:border-jade-400 focus:outline-none" />
-          <input required type="number" placeholder="Price" value={serviceForm.price}
+          <input required type="number" min="0" placeholder="Price" value={serviceForm.price}
             onChange={(e) => setServiceForm({ ...serviceForm, price: e.target.value })}
             className="rounded-lg border border-jade-100 px-3 py-2 text-sm focus:border-jade-400 focus:outline-none" />
           <select value={serviceForm.pricingUnit} onChange={(e) => setServiceForm({ ...serviceForm, pricingUnit: e.target.value })}
             className="rounded-lg border border-jade-100 px-3 py-2 text-sm focus:border-jade-400 focus:outline-none">
-            {['PER_BOOKING', 'PER_ROOM', 'PER_GUEST', 'PER_NIGHT', 'PER_ROOM_PER_NIGHT'].map((u) => <option key={u}>{u}</option>)}
+            {UNITS.map((u) => <option key={u}>{u}</option>)}
           </select>
-          <button type="submit" className="col-span-2 rounded-lg bg-jade-500 py-2 text-sm font-semibold text-white hover:bg-jade-600">
+          <button type="submit" disabled={submitting} className="col-span-2 rounded-lg bg-jade-500 py-2 text-sm font-semibold text-white hover:bg-jade-600">
             Add service
           </button>
         </form>
@@ -158,7 +246,7 @@ export default function HotelAdminDashboard() {
               <div key={b._id} className="flex items-center justify-between rounded-xl border border-jade-100 bg-white p-4">
                 <div>
                   <p className="font-medium text-ink">{b.customer?.name}</p>
-                  <p className="text-xs text-ink/40">{b.checkIn?.slice(0, 10)} → {b.checkOut?.slice(0, 10)}</p>
+                  <p className="text-xs text-ink/40">{formatDay(b.checkIn)} → {formatDay(b.checkOut)}</p>
                 </div>
                 <div className="text-right">
                   <p className="text-xs font-semibold text-jade-700">{b.status}</p>
@@ -169,6 +257,36 @@ export default function HotelAdminDashboard() {
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+// One row of the rooms/services list: numeric fields editable in place, plus an active toggle.
+function EditRow({ item, title, fields, onSave, disabled }) {
+  const [values, setValues] = useState(() => Object.fromEntries(fields.map((f) => [f.key, item[f.key]])));
+  const dirty = fields.some((f) => Number(values[f.key]) !== item[f.key]);
+  return (
+    <div className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border border-jade-100 bg-white p-4 ${item.isActive ? '' : 'opacity-60'}`}>
+      <p className="font-medium text-ink">{title}{!item.isActive && <span className="ml-2 text-xs text-ink/40">(inactive)</span>}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        {fields.map((f) => (
+          <label key={f.key} className="text-xs text-ink/50">
+            {f.label}
+            <input type="number" min="0" value={values[f.key]}
+              onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}
+              className={`ml-1 w-24 ${input}`} />
+          </label>
+        ))}
+        <button disabled={!dirty || disabled}
+          onClick={() => onSave(Object.fromEntries(fields.map((f) => [f.key, Number(values[f.key])])))}
+          className="rounded-full bg-jade-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-jade-600 disabled:opacity-40">
+          Save
+        </button>
+        <button disabled={disabled} onClick={() => onSave({ isActive: !item.isActive })}
+          className="rounded-full border border-jade-200 px-3 py-1.5 text-xs font-medium text-ink/60 hover:bg-jade-50">
+          {item.isActive ? 'Deactivate' : 'Activate'}
+        </button>
+      </div>
     </div>
   );
 }

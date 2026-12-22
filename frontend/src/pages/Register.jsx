@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
 export default function Register() {
   const { register } = useAuth();
   const navigate = useNavigate();
+  const from = useLocation().state?.from;
   const [accountType, setAccountType] = useState('customer'); // 'customer' | 'hotel_admin'
   const [form, setForm] = useState({ name: '', email: '', password: '', phone: '' });
   const [error, setError] = useState('');
@@ -16,7 +17,7 @@ export default function Register() {
     setLoading(true);
     try {
       await register({ ...form, role: accountType });
-      navigate(accountType === 'hotel_admin' ? '/hotel-admin' : '/');
+      navigate(accountType === 'hotel_admin' ? '/hotel-admin' : from || '/', { replace: true });
     } catch (err) {
       setError(err.response?.data?.message || 'Registration failed');
     } finally {

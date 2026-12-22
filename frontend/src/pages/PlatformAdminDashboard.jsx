@@ -9,6 +9,17 @@ export default function PlatformAdminDashboard() {
   const [hotels, setHotels] = useState([]);
   const [users, setUsers] = useState([]);
   const [statusFilter, setStatusFilter] = useState('pending');
+  const [error, setError] = useState('');
+
+  // runs an admin action and shows the server's message instead of failing silently
+  const run = async (action) => {
+    setError('');
+    try {
+      await action();
+    } catch (err) {
+      setError(err.response?.data?.message || 'That action failed. Please try again.');
+    }
+  };
 
   useEffect(() => {
     getPlatformReport().then((res) => setReport(res.data)).catch(() => {});
@@ -23,18 +34,24 @@ export default function PlatformAdminDashboard() {
   }, [tab]);
 
   const changeStatus = async (hotelId, status) => {
-    await setHotelStatus(hotelId, status);
-    listHotels(statusFilter).then((res) => setHotels(res.data));
+    await run(async () => {
+      await setHotelStatus(hotelId, status);
+      setHotels((await listHotels(statusFilter)).data);
+    });
   };
 
   const toggleFeatured = async (hotelId, current) => {
-    await setHotelFeatured(hotelId, !current);
-    listHotels(statusFilter).then((res) => setHotels(res.data));
+    await run(async () => {
+      await setHotelFeatured(hotelId, !current);
+      setHotels((await listHotels(statusFilter)).data);
+    });
   };
 
   const toggleActive = async (userId, current) => {
-    await setUserActive(userId, !current);
-    listUsers().then((res) => setUsers(res.data));
+    await run(async () => {
+      await setUserActive(userId, !current);
+      setUsers((await listUsers()).data);
+    });
   };
 
   return (
@@ -49,6 +66,8 @@ export default function PlatformAdminDashboard() {
           </button>
         ))}
       </div>
+
+      {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
 
       {tab === 'Overview' && report && (
         <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
@@ -104,6 +123,10 @@ export default function PlatformAdminDashboard() {
                         <button onClick={() => changeStatus(h._id, 'suspended')}
                           className="rounded-full border border-red-200 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50">Suspend</button>
                       </>
+                    )}
+                    {h.status === 'rejected' && (
+                      <button onClick={() => changeStatus(h._id, 'approved')}
+                        className="rounded-full bg-jade-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-jade-600">Approve</button>
                     )}
                     {h.status === 'suspended' && (
                       <button onClick={() => changeStatus(h._id, 'approved')}

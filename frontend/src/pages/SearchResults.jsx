@@ -11,6 +11,7 @@ export default function SearchResults() {
   const [sort, setSort] = useState('');
 
   const city = params.get('city') || '';
+  const q = params.get('q') || '';
   const checkIn = params.get('checkIn');
   const checkOut = params.get('checkOut');
   const guests = params.get('guests');
@@ -30,7 +31,7 @@ export default function SearchResults() {
 
   useEffect(() => {
     setLoading(true);
-    searchHotels({ city, ...filters, sort })
+    searchHotels({ city, q, ...filters, sort })
       .then((res) => setHotels(res.data))
       .catch(() => setHotels([]))
       .finally(() => setLoading(false));
@@ -42,7 +43,7 @@ export default function SearchResults() {
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-3xl font-semibold text-ink">
-            {city ? `Stays in ${city}` : 'All stays'}
+            {city ? `Stays in ${city}` : q ? `Stays matching “${q}”` : 'All stays'}
           </h1>
           {checkIn && checkOut && (
             <p className="mt-1 text-sm text-ink/50">{checkIn} → {checkOut} · {guests || 1} guest(s)</p>

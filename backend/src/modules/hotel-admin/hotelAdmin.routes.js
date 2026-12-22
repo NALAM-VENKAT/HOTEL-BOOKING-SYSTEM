@@ -2,6 +2,10 @@ const express = require('express');
 const { protect } = require('../../middlewares/auth');
 const { restrictTo } = require('../../middlewares/role');
 const {
+  getMyHotel,
+  listRoomTypes,
+  listServices,
+  updateService,
   registerHotel,
   updateHotel,
   addRoomType,
@@ -15,7 +19,11 @@ const router = express.Router();
 
 router.use(protect, restrictTo('hotel_admin', 'platform_admin'));
 
+router.get('/my-hotel', getMyHotel);
 router.post('/hotels', registerHotel);
+router.get('/hotels/:hotelId/room-types', listRoomTypes);
+router.get('/hotels/:hotelId/services', listServices);
+router.patch('/services/:serviceId', updateService);
 router.patch('/hotels/:hotelId', updateHotel);
 router.post('/hotels/:hotelId/room-types', addRoomType);
 router.patch('/room-types/:roomTypeId', updateRoomType);

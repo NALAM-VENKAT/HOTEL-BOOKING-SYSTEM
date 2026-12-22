@@ -30,7 +30,7 @@ export default function App() {
           <Route path="/booking-review" element={
             <ProtectedRoute roles={['customer']}><BookingReview /></ProtectedRoute>
           } />
-          <Route path="/payment" element={
+          <Route path="/payment/:bookingId" element={
             <ProtectedRoute roles={['customer']}><Payment /></ProtectedRoute>
           } />
           <Route path="/dashboard" element={

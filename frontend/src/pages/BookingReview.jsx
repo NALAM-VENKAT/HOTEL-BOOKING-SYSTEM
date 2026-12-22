@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { createBooking } from '../api/bookings';
+import { nightsBetween, formatDay } from '../utils/dates';
 
 export default function BookingReview() {
   const { state } = useLocation();
@@ -17,14 +18,14 @@ export default function BookingReview() {
   }
 
   const { payload, hotel } = state;
-  const nights = Math.round((new Date(payload.checkOut) - new Date(payload.checkIn)) / 86400000);
+  const nights = nightsBetween(payload.checkIn, payload.checkOut);
 
   const confirmAndHold = async () => {
     setError('');
     setLoading(true);
     try {
       const res = await createBooking(payload);
-      navigate('/payment', { state: { booking: res.data.booking, rooms: res.data.rooms, hotel } });
+      navigate(`/payment/${res.data.booking._id}`, { state: { booking: res.data.booking, rooms: res.data.rooms, hotel } });
     } catch (err) {
       setError(err.response?.data?.message || 'Could not create booking — one of your rooms may have sold out.');
     } finally {
@@ -48,11 +49,11 @@ export default function BookingReview() {
           <div className="mt-5 grid grid-cols-3 gap-4 text-sm">
             <div>
               <p className="text-xs text-ink/40">Check-in</p>
-              <p className="font-medium text-ink">{payload.checkIn}</p>
+              <p className="font-medium text-ink">{formatDay(payload.checkIn)}</p>
             </div>
             <div>
               <p className="text-xs text-ink/40">Check-out</p>
-              <p className="font-medium text-ink">{payload.checkOut}</p>
+              <p className="font-medium text-ink">{formatDay(payload.checkOut)}</p>
             </div>
             <div>
               <p className="text-xs text-ink/40">Guests</p>

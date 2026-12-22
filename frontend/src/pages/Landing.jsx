@@ -3,11 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { getFeaturedHotels, getPopularDestinations, autocomplete } from '../api/hotels';
 import HotelCard from '../components/HotelCard';
 
-const todayPlus = (days) => {
-  const d = new Date();
-  d.setDate(d.getDate() + days);
-  return d.toISOString().split('T')[0];
-};
+import { todayPlus, addDays } from '../utils/dates';
 
 export default function Landing() {
   const navigate = useNavigate();
@@ -39,7 +35,7 @@ export default function Landing() {
 
   const submitSearch = (e) => {
     e?.preventDefault();
-    navigate(`/search?city=${encodeURIComponent(destination)}&checkIn=${checkIn}&checkOut=${checkOut}&guests=${guests}`);
+    navigate(`/search?q=${encodeURIComponent(destination.trim())}&checkIn=${checkIn}&checkOut=${checkOut}&guests=${guests}`);
   };
 
   return (
@@ -103,12 +99,16 @@ export default function Landing() {
 
               <div>
                 <label className="mb-1 block text-xs font-semibold text-ink/50">Check-in</label>
-                <input type="date" value={checkIn} onChange={(e) => setCheckIn(e.target.value)}
+                <input type="date" value={checkIn} min={todayPlus(0)}
+                  onChange={(e) => {
+                    setCheckIn(e.target.value);
+                    if (e.target.value && checkOut <= e.target.value) setCheckOut(addDays(e.target.value, 1));
+                  }}
                   className="w-full rounded-lg border border-jade-100 px-3 py-2 text-sm text-ink focus:border-jade-400 focus:outline-none" />
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold text-ink/50">Check-out</label>
-                <input type="date" value={checkOut} onChange={(e) => setCheckOut(e.target.value)}
+                <input type="date" value={checkOut} min={addDays(checkIn, 1)} onChange={(e) => setCheckOut(e.target.value)}
                   className="w-full rounded-lg border border-jade-100 px-3 py-2 text-sm text-ink focus:border-jade-400 focus:outline-none" />
               </div>
               <div>

@@ -1,19 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import { useParams, useSearchParams, useNavigate } from 'react-router-dom';
+import { useParams, useSearchParams, useNavigate, useLocation } from 'react-router-dom';
 import { getHotelById, getAvailableRooms, getHotelServices, getHotelReviews } from '../api/hotels';
 import { useAuth } from '../context/AuthContext';
 import RoomCard from '../components/RoomCard';
 
-const todayPlus = (days) => {
-  const d = new Date();
-  d.setDate(d.getDate() + days);
-  return d.toISOString().split('T')[0];
-};
+import { todayPlus, addDays, nightsBetween } from '../utils/dates';
 
 export default function HotelDetails() {
   const { id } = useParams();
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const { user } = useAuth();
 
   const [hotel, setHotel] = useState(null);
@@ -25,7 +22,9 @@ export default function HotelDetails() {
   const [loading, setLoading] = useState(true);
 
   const checkIn = params.get('checkIn') || todayPlus(7);
-  const checkOut = params.get('checkOut') || todayPlus(10);
+  let checkOut = params.get('checkOut') || todayPlus(10);
+  // never show or send a stay that ends on/before it starts
+  if (nightsBetween(checkIn, checkOut) < 1) checkOut = addDays(checkIn, 1);
   const guests = params.get('guests') || 1;
 
   useEffect(() => {
@@ -43,21 +42,27 @@ export default function HotelDetails() {
   }, [id, checkIn, checkOut]);
 
   const setDates = (key, value) => {
+    if (!value) return;
     const p = new URLSearchParams(params);
+    p.set('checkIn', checkIn);
+    p.set('checkOut', checkOut);
     p.set(key, value);
+    if (key === 'checkIn' && nightsBetween(value, p.get('checkOut')) < 1) p.set('checkOut', addDays(value, 1));
     setParams(p);
+    // availability is per date range, so earlier room picks no longer apply
+    setSelection({});
   };
 
   const roomsSelected = Object.entries(selection).filter(([, q]) => q > 0);
   const roomsSubtotal = roomsSelected.reduce((sum, [rtId, qty]) => {
     const room = rooms.find((r) => r._id === rtId);
     if (!room) return sum;
-    const nights = Math.round((new Date(checkOut) - new Date(checkIn)) / 86400000);
+    const nights = nightsBetween(checkIn, checkOut);
     return sum + room.basePricePerNight * qty * nights;
   }, 0);
 
   const goToReview = () => {
-    if (!user) return navigate('/login');
+    if (!user) return navigate('/login', { state: { from: `${location.pathname}${location.search}` } });
     if (roomsSelected.length === 0) return;
 
     const payload = {
@@ -119,9 +124,9 @@ export default function HotelDetails() {
       <div className="mt-6 rounded-2xl border border-jade-100 bg-white p-4">
         <p className="mb-1 text-xs font-semibold text-ink/50">Check-in {hotel.policies?.checkInTime} · Check-out {hotel.policies?.checkOutTime}</p>
         <div className="flex flex-wrap gap-3">
-          <input type="date" value={checkIn} onChange={(e) => setDates('checkIn', e.target.value)}
+          <input type="date" value={checkIn} min={todayPlus(0)} onChange={(e) => setDates('checkIn', e.target.value)}
             className="rounded-lg border border-jade-100 px-3 py-2 text-sm focus:border-jade-400 focus:outline-none" />
-          <input type="date" value={checkOut} onChange={(e) => setDates('checkOut', e.target.value)}
+          <input type="date" value={checkOut} min={addDays(checkIn, 1)} onChange={(e) => setDates('checkOut', e.target.value)}
             className="rounded-lg border border-jade-100 px-3 py-2 text-sm focus:border-jade-400 focus:outline-none" />
         </div>
       </div>

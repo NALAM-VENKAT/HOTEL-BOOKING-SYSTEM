@@ -44,19 +44,20 @@
     Done: frontend now 0 findings (Vite 8, React Router 7), backend on Mongoose 9. Remaining: 2 moderate in dev-only `nodemon` (minimatch); npm only offers a downgrade.
 
 ## Frontend [code]
-30. No screen to write a review, although the README lists the feature.
-31. Owners cannot list or edit rooms, prices or services.
-32. After registering a property, leaving and returning shows the register form again, allowing duplicates.
-33. A pending booking cannot be paid later; refreshing the payment page loses it.
-34. Typing a hotel name and pressing Search filters by city only, so it finds nothing.
-35. No check that check-out is after check-in; dates use UTC and can be a day off.
-36. Room selection is not reset when dates change.
-37. Admin, owner and dashboard actions have no error handling.
-38. Rejected hotels cannot be re-approved from the admin screen.
-39. Login always redirects home instead of back to the booking.
-40. Payment confirmation shows raw timestamps; featured hotel cards show no price.
+- [x] 30. No screen to write a review, although the README lists the feature.
+- [x] 31. Owners cannot list or edit rooms, prices or services.
+- [x] 32. After registering a property, leaving and returning shows the register form again, allowing duplicates.
+- [x] 33. A pending booking cannot be paid later; refreshing the payment page loses it.
+- [x] 34. Typing a hotel name and pressing Search filters by city only, so it finds nothing.
+- [x] 35. No check that check-out is after check-in; dates use UTC and can be a day off.
+- [x] 36. Room selection is not reset when dates change.
+- [x] 37. Admin, owner and dashboard actions have no error handling.
+- [x] 38. Rejected hotels cannot be re-approved from the admin screen.
+- [x] 39. Login always redirects home instead of back to the booking.
+- [x] 40. Payment confirmation shows raw timestamps; featured hotel cards show no price.
 
 ## Project gaps
 41. No tests, CI or git repository.
+    Partly done: git repository and a backend test suite (`cd backend && npm test`, needs `mongod` on PATH or `MONGOD_PATH`) now exist. CI is still missing; the frontend has no tests.
 
 Not built yet (already listed in the README): real payments, image uploads, booking changes, coupons, notifications.

@@ -4,6 +4,7 @@ const BookingRoom = require('../../models/BookingRoom');
 const RoomType = require('../../models/RoomType');
 const Service = require('../../models/Service');
 const Hotel = require('../../models/Hotel');
+const Review = require('../../models/Review');
 const ApiError = require('../../utils/ApiError');
 const asyncHandler = require('../../utils/asyncHandler');
 const { createHold, releaseHold, convertHold } = require('../inventory-holds/hold.service');
@@ -175,7 +176,12 @@ const createBooking = asyncHandler(async (req, res) => {
 const getMyBookings = asyncHandler(async (req, res) => {
   const bookings = await Booking.find({ customer: req.user._id })
     .populate('hotel', 'name location images')
-    .sort('-createdAt');
+    .sort('-createdAt')
+    .lean();
+  const reviewed = new Set(
+    (await Review.find({ booking: { $in: bookings.map((b) => b._id) } }).select('booking')).map((r) => String(r.booking))
+  );
+  bookings.forEach((b) => { b.reviewed = reviewed.has(String(b._id)); });
   res.json({ success: true, data: bookings });
 });
 

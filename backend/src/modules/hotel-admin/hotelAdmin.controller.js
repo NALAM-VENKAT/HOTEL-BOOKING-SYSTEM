@@ -7,6 +7,10 @@ const asyncHandler = require('../../utils/asyncHandler');
 
 /** POST /api/hotel-admin/hotels - register a new property (goes to 'pending' for platform-admin approval) */
 const registerHotel = asyncHandler(async (req, res) => {
+  // one property per owner account; repeating the request must not create duplicates
+  if (await Hotel.exists({ owner: req.user._id })) {
+    throw new ApiError(409, 'You have already registered a property');
+  }
   const hotel = await Hotel.create({ ...hotelInput(req.body), owner: req.user._id, status: 'pending' });
   req.user.managedHotel = hotel._id;
   await req.user.save();
@@ -33,6 +37,12 @@ function hotelInput(body) {
 }
 const ROOM_FIELDS = ['name', 'description', 'bedType', 'maxOccupancy', 'basePricePerNight', 'totalUnits', 'features', 'images', 'isActive'];
 const SERVICE_FIELDS = ['name', 'description', 'price', 'pricingUnit', 'isActive'];
+
+/** GET /api/hotel-admin/my-hotel - the property this owner manages (or null) */
+const getMyHotel = asyncHandler(async (req, res) => {
+  const hotel = await Hotel.findOne({ owner: req.user._id }).sort('createdAt');
+  res.json({ success: true, data: hotel });
+});
 
 function assertOwnsHotel(hotel, user) {
   if (String(hotel.owner) !== String(user._id)) {
@@ -67,6 +77,29 @@ const updateRoomType = asyncHandler(async (req, res) => {
   Object.assign(roomType, pick(req.body, ROOM_FIELDS));
   await roomType.save();
   res.json({ success: true, data: roomType });
+});
+
+const listRoomTypes = asyncHandler(async (req, res) => {
+  const hotel = await Hotel.findById(req.params.hotelId);
+  if (!hotel) throw new ApiError(404, 'Hotel not found');
+  assertOwnsHotel(hotel, req.user);
+  res.json({ success: true, data: await RoomType.find({ hotel: hotel._id }).sort('createdAt') });
+});
+
+const listServices = asyncHandler(async (req, res) => {
+  const hotel = await Hotel.findById(req.params.hotelId);
+  if (!hotel) throw new ApiError(404, 'Hotel not found');
+  assertOwnsHotel(hotel, req.user);
+  res.json({ success: true, data: await Service.find({ hotel: hotel._id }).sort('createdAt') });
+});
+
+const updateService = asyncHandler(async (req, res) => {
+  const service = await Service.findById(req.params.serviceId).populate('hotel');
+  if (!service) throw new ApiError(404, 'Service not found');
+  assertOwnsHotel(service.hotel, req.user);
+  Object.assign(service, pick(req.body, SERVICE_FIELDS));
+  await service.save();
+  res.json({ success: true, data: service });
 });
 
 const addService = asyncHandler(async (req, res) => {
@@ -109,6 +142,10 @@ const getHotelAnalytics = asyncHandler(async (req, res) => {
 });
 
 module.exports = {
+  getMyHotel,
+  listRoomTypes,
+  listServices,
+  updateService,
   registerHotel,
   updateHotel,
   addRoomType,

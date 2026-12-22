@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
 export default function Login() {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const from = location.state?.from; // where the user was heading before being asked to log in
   const [form, setForm] = useState({ email: '', password: '' });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -15,7 +17,7 @@ export default function Login() {
     setLoading(true);
     try {
       await login(form.email, form.password);
-      navigate('/');
+      navigate(from || '/', { replace: true });
     } catch (err) {
       setError(err.response?.data?.message || 'Login failed');
     } finally {
@@ -49,7 +51,7 @@ export default function Login() {
       </form>
 
       <p className="mt-6 text-sm text-ink/50">
-        New here? <Link to="/register" className="font-medium text-jade-700">Create an account</Link>
+        New here? <Link to="/register" state={location.state} className="font-medium text-jade-700">Create an account</Link>
       </p>
     </div>
   );
