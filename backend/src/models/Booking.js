@@ -9,7 +9,7 @@ const bookingSchema = new mongoose.Schema(
 
     checkIn: { type: Date, required: true },
     checkOut: { type: Date, required: true },
-    guests: { type: Number, required: true, default: 1 },
+    guests: { type: Number, required: true, default: 1, min: 1 },
 
     // price breakdown (section 16 - booking review summary)
     pricing: {

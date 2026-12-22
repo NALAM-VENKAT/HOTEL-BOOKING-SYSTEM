@@ -8,6 +8,11 @@ const ApiError = require('../../utils/ApiError');
 const asyncHandler = require('../../utils/asyncHandler');
 const { createHold, releaseHold, convertHold } = require('../inventory-holds/hold.service');
 const { nightsBetween, priceService, calculateTaxes } = require('./pricing.util');
+const { parseStayDates } = require('../../utils/dates');
+const { runInTransaction } = require('../../utils/transaction');
+const Payment = require('../../models/Payment');
+
+const CANCEL_WINDOW_MS = 24 * 60 * 60 * 1000; // free cancellation up to 24h before check-in
 
 /**
  * POST /api/bookings
@@ -33,7 +38,8 @@ const createBooking = asyncHandler(async (req, res) => {
   if (!hotelId || !checkIn || !checkOut || !rooms || !rooms.length) {
     throw new ApiError(400, 'hotelId, checkIn, checkOut and at least one room are required');
   }
-  const nights = nightsBetween(checkIn, checkOut);
+  const stay = parseStayDates(checkIn, checkOut);
+  const nights = nightsBetween(stay.checkIn, stay.checkOut);
   if (nights < 1) throw new ApiError(400, 'checkOut must be after checkIn');
 
   const guestCount = guests === undefined ? 1 : guests;
@@ -58,6 +64,7 @@ const createBooking = asyncHandler(async (req, res) => {
   // attached to several room lines or they would be billed repeatedly.
   const WHOLE_BOOKING_UNITS = ['PER_BOOKING', 'PER_GUEST', 'PER_NIGHT'];
   const wholeBookingSeen = new Set();
+  let capacity = 0; // total guests the selected rooms can hold
 
   const createdHolds = [];
   let bookingExpiresAt = null;
@@ -75,13 +82,14 @@ const createBooking = asyncHandler(async (req, res) => {
       }
 
       const quantity = line.quantity || 1;
+      capacity += (roomType.maxOccupancy || 1) * quantity;
 
       // this is the atomic, race-condition-safe step (section 18)
       const hold = await createHold({
         roomTypeId: roomType._id,
         quantity,
-        checkIn,
-        checkOut,
+        checkIn: stay.checkIn,
+        checkOut: stay.checkOut,
         customerId: req.user._id,
       });
       createdHolds.push(hold._id);
@@ -125,24 +133,36 @@ const createBooking = asyncHandler(async (req, res) => {
       });
     }
 
+    if (guestCount > capacity) {
+      throw new ApiError(400, `Selected rooms hold at most ${capacity} guest(s); you have ${guestCount}`);
+    }
+
     const taxes = calculateTaxes(roomsTotal + servicesTotal);
     const grandTotal = roomsTotal + servicesTotal + taxes;
 
-    const booking = await Booking.create({
-      customer: req.user._id,
-      hotel: hotel._id,
-      checkIn,
-      checkOut,
-      guests: guestCount,
-      pricing: { roomsTotal, servicesTotal, taxes, grandTotal },
-      status: 'pending_payment',
-      inventoryHolds: createdHolds,
-      expiresAt: bookingExpiresAt,
+    // booking and its room lines are written together or not at all
+    const { booking, bookingRooms } = await runInTransaction(async (session) => {
+      const opts = session ? { session } : {};
+      const [created] = await Booking.create(
+        [{
+          customer: req.user._id,
+          hotel: hotel._id,
+          checkIn: stay.checkIn,
+          checkOut: stay.checkOut,
+          guests: guestCount,
+          pricing: { roomsTotal, servicesTotal, taxes, grandTotal },
+          status: 'pending_payment',
+          inventoryHolds: createdHolds,
+          expiresAt: bookingExpiresAt,
+        }],
+        opts
+      );
+      const lines = await BookingRoom.insertMany(
+        bookingRoomsData.map((br) => ({ ...br, booking: created._id })),
+        opts
+      );
+      return { booking: created, bookingRooms: lines };
     });
-
-    const bookingRooms = await BookingRoom.insertMany(
-      bookingRoomsData.map((br) => ({ ...br, booking: booking._id }))
-    );
 
     res.status(201).json({ success: true, data: { booking, rooms: bookingRooms } });
   } catch (err) {
@@ -193,14 +213,21 @@ const cancelBooking = asyncHandler(async (req, res) => {
   }
 
   const wasConfirmed = booking.status === 'confirmed';
+  if (wasConfirmed && booking.checkIn.getTime() - Date.now() < CANCEL_WINDOW_MS) {
+    throw new ApiError(400, 'Confirmed bookings can only be cancelled up to 24 hours before check-in');
+  }
   booking.status = 'cancelled';
   booking.cancellation = {
     cancelledAt: new Date(),
     reason: req.body.reason || 'Cancelled by customer',
     refundAmount: wasConfirmed ? booking.pricing.grandTotal : 0,
   };
+  booking.expiresAt = undefined;
   await booking.save();
   await Promise.all((booking.inventoryHolds || []).map((id) => releaseHold(id)));
+  if (wasConfirmed) {
+    await Payment.updateMany({ booking: booking._id, status: 'success' }, { $set: { status: 'refunded' } });
+  }
 
   res.json({ success: true, data: booking });
 });

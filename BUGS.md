@@ -25,22 +25,23 @@
     Fix: ports `"127.0.0.1:27018:27017"`, replica host `mongo:27017`.
 
 ## Medium
-14. [run] Past check-in dates are accepted. Also validate date format. [code]
-15. [run] Searching `(` returns 500 with a stack trace (unescaped regex in search and autocomplete). `hotels/hotel.controller.js`
-16. [code] Stack traces are returned unless NODE_ENV=production, which Docker never sets. Invalid IDs and duplicate keys return 500. `middlewares/errorHandler.js`
-17. [code] JWT secret defaults to `dev_secret`; compose hardcodes a placeholder. No rate limit on login.
-18. [code] Payment: a client-supplied gatewayReference can return another booking's payment; concurrent confirms can create two payments; a retry gets 400 instead of an idempotent reply; cancelling never marks the payment refunded.
-19. [code] The 24-hour cancellation policy is not enforced.
-20. [code] Nothing ever sets bookings to `completed` or `expired`.
-21. [code] Reviews are allowed before the stay; a duplicate review returns 500; moderating a review does not recalculate the rating or validate the status.
-22. [code] maxOccupancy is not enforced.
-23. [code] No minimum values on price, units or quantity in the models. `models/`
-24. [code] Availability, services and reviews endpoints also serve unapproved hotels.
-25. [code] Search `page` and `limit` are not validated.
-26. [code] Booking and its room lines are not saved atomically.
-27. [code] Seed script deletes all users and hotels with no production guard, leaves old bookings, holds, payments and reviews behind, and fakes a 4.6 rating from 128 reviews.
-28. [code] Demo admin credentials are shown on the Login page.
-29. [run] `npm audit`: backend 10 findings (3 critical), frontend 9 (1 critical). Vite and React Router need major upgrades.
+- [x] 14. [run] Past check-in dates are accepted. Also validate date format. [code]
+- [x] 15. [run] Searching `(` returns 500 with a stack trace (unescaped regex in search and autocomplete). `hotels/hotel.controller.js`
+- [x] 16. [code] Stack traces are returned unless NODE_ENV=production, which Docker never sets. Invalid IDs and duplicate keys return 500. `middlewares/errorHandler.js`
+- [x] 17. [code] JWT secret defaults to `dev_secret`; compose hardcodes a placeholder. No rate limit on login.
+- [x] 18. [code] Payment: a client-supplied gatewayReference can return another booking's payment; concurrent confirms can create two payments; a retry gets 400 instead of an idempotent reply; cancelling never marks the payment refunded.
+- [x] 19. [code] The 24-hour cancellation policy is not enforced.
+- [x] 20. [code] Nothing ever sets bookings to `completed` or `expired`.
+- [x] 21. [code] Reviews are allowed before the stay; a duplicate review returns 500; moderating a review does not recalculate the rating or validate the status.
+- [x] 22. [code] maxOccupancy is not enforced.
+- [x] 23. [code] No minimum values on price, units or quantity in the models. `models/`
+- [x] 24. [code] Availability, services and reviews endpoints also serve unapproved hotels.
+- [x] 25. [code] Search `page` and `limit` are not validated.
+- [x] 26. [code] Booking and its room lines are not saved atomically.
+- [x] 27. [code] Seed script deletes all users and hotels with no production guard, leaves old bookings, holds, payments and reviews behind, and fakes a 4.6 rating from 128 reviews.
+- [x] 28. [code] Demo admin credentials are shown on the Login page.
+- [x] 29. [run] `npm audit`: backend 10 findings (3 critical), frontend 9 (1 critical). Vite and React Router need major upgrades.
+    Done: frontend now 0 findings (Vite 8, React Router 7), backend on Mongoose 9. Remaining: 2 moderate in dev-only `nodemon` (minimatch); npm only offers a downgrade.
 
 ## Frontend [code]
 30. No screen to write a review, although the README lists the feature.

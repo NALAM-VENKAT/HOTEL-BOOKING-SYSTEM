@@ -2,6 +2,15 @@ const Hotel = require('../../models/Hotel');
 const RoomType = require('../../models/RoomType');
 const ApiError = require('../../utils/ApiError');
 const asyncHandler = require('../../utils/asyncHandler');
+const escapeRegex = require('../../utils/escapeRegex');
+
+function parseNumber(value, label, { min = -Infinity, max = Infinity, integer = false } = {}) {
+  const n = Number(value);
+  if (value === '' || !Number.isFinite(n) || n < min || n > max || (integer && !Number.isInteger(n))) {
+    throw new ApiError(400, `${label} is invalid`);
+  }
+  return n;
+}
 
 /**
  * GET /api/hotels?city=Hyderabad&minPrice=2000&maxPrice=5000&minRating=4
@@ -12,13 +21,19 @@ const asyncHandler = require('../../utils/asyncHandler');
  * via a lookup aggregation so filters on price/amenities/rating all combine.
  */
 const searchHotels = asyncHandler(async (req, res) => {
-  const { city, minPrice, maxPrice, minRating, amenities, sort, page = 1, limit = 10 } = req.query;
+  const { city, name, minPrice, maxPrice, minRating, amenities, sort } = req.query;
+  const page = req.query.page === undefined ? 1 : parseNumber(req.query.page, 'page', { min: 1, integer: true });
+  const limit = req.query.limit === undefined ? 10 : parseNumber(req.query.limit, 'limit', { min: 1, max: 50, integer: true });
+  if (minPrice) parseNumber(minPrice, 'minPrice', { min: 0 });
+  if (maxPrice) parseNumber(maxPrice, 'maxPrice', { min: 0 });
+  if (minRating) parseNumber(minRating, 'minRating', { min: 0, max: 5 });
 
   const match = { status: 'approved' };
-  if (city) match['location.city'] = new RegExp(city, 'i');
+  if (typeof city === 'string' && city) match['location.city'] = new RegExp(escapeRegex(city), 'i');
+  if (typeof name === 'string' && name) match.name = new RegExp(escapeRegex(name), 'i');
   if (minRating) match.avgRating = { $gte: Number(minRating) };
   if (amenities) {
-    const list = amenities.split(',').map((a) => a.trim());
+    const list = String(amenities).split(',').map((a) => a.trim());
     match.amenities = { $all: list };
   }
 
@@ -54,11 +69,11 @@ const searchHotels = asyncHandler(async (req, res) => {
   };
   pipeline.push({ $sort: sortMap[sort] || { isFeatured: -1, avgRating: -1 } });
 
-  pipeline.push({ $skip: (Number(page) - 1) * Number(limit) }, { $limit: Number(limit) });
+  pipeline.push({ $skip: (page - 1) * limit }, { $limit: limit });
   pipeline.push({ $project: { cheapestRoom: 0 } });
 
   const hotels = await Hotel.aggregate(pipeline);
-  res.json({ success: true, data: hotels, page: Number(page), limit: Number(limit) });
+  res.json({ success: true, data: hotels, page, limit });
 });
 
 /** GET /api/hotels/featured - admin-curated + top-rated destinations for homepage */
@@ -83,7 +98,8 @@ const autocomplete = asyncHandler(async (req, res) => {
   const q = req.query.q || '';
   if (q.length < 2) return res.json({ success: true, data: { destinations: [], hotels: [] } });
 
-  const regex = new RegExp(q, 'i');
+  if (typeof q !== 'string') return res.json({ success: true, data: { destinations: [], hotels: [] } });
+  const regex = new RegExp(escapeRegex(q), 'i');
   const [destinations, hotels] = await Promise.all([
     Hotel.distinct('location.city', { 'location.city': regex, status: 'approved' }),
     Hotel.find({ name: regex, status: 'approved' }).limit(5).select('name location.city'),

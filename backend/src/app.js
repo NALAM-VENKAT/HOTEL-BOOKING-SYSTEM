@@ -15,6 +15,7 @@ const hotelAdminRoutes = require('./modules/hotel-admin/hotelAdmin.routes');
 const platformAdminRoutes = require('./modules/platform-admin/platformAdmin.routes');
 
 const app = express();
+app.set('trust proxy', 1); // behind the nginx container; makes req.ip the real client
 
 app.use(cors({ origin: clientOrigin, credentials: true }));
 app.use(express.json());

@@ -1,6 +1,8 @@
 const RoomType = require('../../models/RoomType');
 const ApiError = require('../../utils/ApiError');
 const asyncHandler = require('../../utils/asyncHandler');
+const { requireApprovedHotel } = require('../../utils/hotelAccess');
+const { parseStayDates } = require('../../utils/dates');
 const { getAvailableUnits } = require('../inventory-holds/availability.service');
 
 /**
@@ -11,12 +13,14 @@ const { getAvailableUnits } = require('../inventory-holds/availability.service')
 const getAvailableRooms = asyncHandler(async (req, res) => {
   const { checkIn, checkOut } = req.query;
   if (!checkIn || !checkOut) throw new ApiError(400, 'checkIn and checkOut are required');
+  const stay = parseStayDates(checkIn, checkOut);
+  await requireApprovedHotel(req.params.hotelId);
 
   const roomTypes = await RoomType.find({ hotel: req.params.hotelId, isActive: true });
 
   const results = await Promise.all(
     roomTypes.map(async (rt) => {
-      const available = await getAvailableUnits(rt._id, checkIn, checkOut);
+      const available = await getAvailableUnits(rt._id, stay.checkIn, stay.checkOut);
       return {
         _id: rt._id,
         name: rt.name,

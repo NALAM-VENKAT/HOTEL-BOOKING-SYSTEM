@@ -51,12 +51,6 @@ export default function Login() {
       <p className="mt-6 text-sm text-ink/50">
         New here? <Link to="/register" className="font-medium text-jade-700">Create an account</Link>
       </p>
-
-      <div className="mt-8 rounded-xl border border-jade-100 bg-jade-50/60 p-4 text-xs text-ink/50">
-        <p className="font-semibold text-ink/70">Demo accounts (after running the seed script)</p>
-        <p className="mt-1">Hotel admin: owner@hotel.com / password123</p>
-        <p>Platform admin: admin@platform.com / password123</p>
-      </div>
     </div>
   );
 }

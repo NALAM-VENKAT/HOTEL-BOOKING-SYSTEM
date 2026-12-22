@@ -13,9 +13,9 @@ const roomTypeSchema = new mongoose.Schema(
       enum: ['Single', 'Double', 'Queen', 'King', 'Twin'],
       default: 'Double',
     },
-    maxOccupancy: { type: Number, default: 2 },
-    basePricePerNight: { type: Number, required: true },
-    totalUnits: { type: Number, required: true, default: 1 }, // total rooms of this type
+    maxOccupancy: { type: Number, default: 2, min: 1 },
+    basePricePerNight: { type: Number, required: true, min: 0 },
+    totalUnits: { type: Number, required: true, default: 1, min: 0, validate: { validator: Number.isInteger, message: 'totalUnits must be a whole number' } }, // total rooms of this type
     features: [{ type: String }], // AC, Balcony, Bathtub, Kitchen, Work Desk
     images: [{ type: String }],
     isActive: { type: Boolean, default: true },

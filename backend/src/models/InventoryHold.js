@@ -6,7 +6,7 @@ const mongoose = require('mongoose');
 const inventoryHoldSchema = new mongoose.Schema(
   {
     roomType: { type: mongoose.Schema.Types.ObjectId, ref: 'RoomType', required: true, index: true },
-    quantity: { type: Number, required: true },
+    quantity: { type: Number, required: true, min: 1 },
     checkIn: { type: Date, required: true },
     checkOut: { type: Date, required: true },
     customer: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },

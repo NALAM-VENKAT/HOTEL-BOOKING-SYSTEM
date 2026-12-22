@@ -8,11 +8,23 @@ const User = require('./models/User');
 const Hotel = require('./models/Hotel');
 const RoomType = require('./models/RoomType');
 const Service = require('./models/Service');
+const Booking = require('./models/Booking');
+const BookingRoom = require('./models/BookingRoom');
+const InventoryHold = require('./models/InventoryHold');
+const Payment = require('./models/Payment');
+const Review = require('./models/Review');
 
 async function seed() {
+  // This script wipes the database. Never let it run against production by accident.
+  if (process.env.NODE_ENV === 'production' && !process.argv.includes('--force')) {
+    console.error('[seed] refusing to run with NODE_ENV=production (pass --force if you really mean it)');
+    process.exit(1);
+  }
   await connectDB();
   console.log('[seed] clearing existing demo data...');
-  await Promise.all([User.deleteMany({}), Hotel.deleteMany({}), RoomType.deleteMany({}), Service.deleteMany({})]);
+  await Promise.all(
+    [User, Hotel, RoomType, Service, Booking, BookingRoom, InventoryHold, Payment, Review].map((m) => m.deleteMany({}))
+  );
 
   const platformAdmin = await User.create({
     name: 'Platform Admin',
@@ -37,9 +49,7 @@ async function seed() {
     amenities: ['Wi-Fi', 'Pool', 'Parking', 'Gym', 'Restaurant'],
     starRating: 5,
     status: 'approved',
-    isFeatured: true,
-    avgRating: 4.6,
-    reviewCount: 128,
+    isFeatured: true, // rating and review count start at 0 and come from real reviews
   });
 
   hotelAdmin.managedHotel = hotel._id;

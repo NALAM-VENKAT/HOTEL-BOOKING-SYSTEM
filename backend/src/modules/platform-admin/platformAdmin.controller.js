@@ -4,6 +4,7 @@ const Booking = require('../../models/Booking');
 const Review = require('../../models/Review');
 const ApiError = require('../../utils/ApiError');
 const asyncHandler = require('../../utils/asyncHandler');
+const { recalcHotelRating } = require('../reviews/rating.service');
 
 /** GET /api/platform-admin/hotels?status=pending - hotel approval queue */
 const listHotels = asyncHandler(async (req, res) => {
@@ -49,8 +50,10 @@ const setUserActive = asyncHandler(async (req, res) => {
 /** moderate a review (flag/remove) */
 const moderateReview = asyncHandler(async (req, res) => {
   const { status } = req.body; // visible | flagged | removed
+  if (!['visible', 'flagged', 'removed'].includes(status)) throw new ApiError(400, 'Invalid status');
   const review = await Review.findByIdAndUpdate(req.params.reviewId, { status }, { new: true });
   if (!review) throw new ApiError(404, 'Review not found');
+  await recalcHotelRating(review.hotel);
   res.json({ success: true, data: review });
 });
 

@@ -79,6 +79,8 @@ async function releaseExpiredHolds() {
     { status: 'pending_payment', expiresAt: { $lte: now } },
     { $set: { status: 'expired' } }
   );
+  // a confirmed stay whose check-out date has passed is completed
+  await Booking.updateMany({ status: 'confirmed', checkOut: { $lte: now } }, { $set: { status: 'completed' } });
 }
 
 module.exports = { createHold, releaseHold, convertHold, releaseExpiredHolds };
