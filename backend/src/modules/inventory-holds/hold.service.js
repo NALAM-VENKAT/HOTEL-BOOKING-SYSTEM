@@ -1,5 +1,7 @@
 const mongoose = require('mongoose');
 const InventoryHold = require('../../models/InventoryHold');
+const RoomType = require('../../models/RoomType');
+const Booking = require('../../models/Booking');
 const ApiError = require('../../utils/ApiError');
 const { inventoryHoldMinutes } = require('../../config');
 const { getAvailableUnits } = require('./availability.service');
@@ -20,6 +22,10 @@ async function createHold({ roomTypeId, quantity, checkIn, checkOut, customerId 
 
   try {
     await session.withTransaction(async () => {
+      // Write to a shared document so two concurrent transactions for the same
+      // room type conflict (WriteConflict) and one retries against fresh data.
+      // Without this, both only read and both see the last room as free.
+      await RoomType.updateOne({ _id: roomTypeId }, { $inc: { holdVersion: 1 } }, { session });
       const available = await getAvailableUnits(roomTypeId, checkIn, checkOut, session);
       if (available < quantity) {
         throw new ApiError(409, `Only ${available} room(s) left for these dates`);
@@ -66,9 +72,12 @@ async function convertHold(holdId) {
  * from server.js. Cheap and idempotent.
  */
 async function releaseExpiredHolds() {
-  await InventoryHold.updateMany(
-    { status: 'active', expiresAt: { $lte: new Date() } },
-    { $set: { status: 'released' } }
+  const now = new Date();
+  await InventoryHold.updateMany({ status: 'active', expiresAt: { $lte: now } }, { $set: { status: 'released' } });
+  // an unpaid booking whose hold lapsed must stop blocking/looking alive
+  await Booking.updateMany(
+    { status: 'pending_payment', expiresAt: { $lte: now } },
+    { $set: { status: 'expired' } }
   );
 }
 

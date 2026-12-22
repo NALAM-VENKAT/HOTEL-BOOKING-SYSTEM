@@ -28,6 +28,9 @@ const bookingSchema = new mongoose.Schema(
 
     // links the booking to the temporary inventory holds that protected it
     // (one hold per room line, since a booking can span multiple room types)
+    // when the unpaid booking's holds lapse; null once paid/cancelled
+    expiresAt: { type: Date, index: true },
+
     inventoryHolds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'InventoryHold' }],
 
     cancellation: {

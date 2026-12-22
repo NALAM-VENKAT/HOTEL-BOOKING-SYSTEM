@@ -7,11 +7,32 @@ const asyncHandler = require('../../utils/asyncHandler');
 
 /** POST /api/hotel-admin/hotels - register a new property (goes to 'pending' for platform-admin approval) */
 const registerHotel = asyncHandler(async (req, res) => {
-  const hotel = await Hotel.create({ ...req.body, owner: req.user._id, status: 'pending' });
+  const hotel = await Hotel.create({ ...hotelInput(req.body), owner: req.user._id, status: 'pending' });
   req.user.managedHotel = hotel._id;
   await req.user.save();
   res.status(201).json({ success: true, data: hotel });
 });
+
+// Owners may only touch these fields. Everything else (status, avgRating,
+// reviewCount, isFeatured, owner, hotel) is controlled by the platform.
+function pick(obj, keys) {
+  const out = {};
+  for (const k of keys) if (obj && obj[k] !== undefined) out[k] = obj[k];
+  return out;
+}
+const HOTEL_FIELDS = ['name', 'description', 'images', 'amenities', 'starRating'];
+function hotelInput(body) {
+  const data = pick(body, HOTEL_FIELDS);
+  if (body.location && typeof body.location === 'object') {
+    data.location = pick(body.location, ['city', 'address', 'lat', 'lng']);
+  }
+  if (body.policies && typeof body.policies === 'object') {
+    data.policies = pick(body.policies, ['checkInTime', 'checkOutTime', 'cancellationPolicy']);
+  }
+  return data;
+}
+const ROOM_FIELDS = ['name', 'description', 'bedType', 'maxOccupancy', 'basePricePerNight', 'totalUnits', 'features', 'images', 'isActive'];
+const SERVICE_FIELDS = ['name', 'description', 'price', 'pricingUnit', 'isActive'];
 
 function assertOwnsHotel(hotel, user) {
   if (String(hotel.owner) !== String(user._id)) {
@@ -23,7 +44,10 @@ const updateHotel = asyncHandler(async (req, res) => {
   const hotel = await Hotel.findById(req.params.hotelId);
   if (!hotel) throw new ApiError(404, 'Hotel not found');
   assertOwnsHotel(hotel, req.user);
-  Object.assign(hotel, req.body);
+  const data = hotelInput(req.body);
+  if (data.location) data.location = { ...hotel.location.toObject(), ...data.location };
+  if (data.policies) data.policies = { ...hotel.policies.toObject(), ...data.policies };
+  Object.assign(hotel, data);
   await hotel.save();
   res.json({ success: true, data: hotel });
 });
@@ -32,7 +56,7 @@ const addRoomType = asyncHandler(async (req, res) => {
   const hotel = await Hotel.findById(req.params.hotelId);
   if (!hotel) throw new ApiError(404, 'Hotel not found');
   assertOwnsHotel(hotel, req.user);
-  const roomType = await RoomType.create({ ...req.body, hotel: hotel._id });
+  const roomType = await RoomType.create({ ...pick(req.body, ROOM_FIELDS), hotel: hotel._id });
   res.status(201).json({ success: true, data: roomType });
 });
 
@@ -40,7 +64,7 @@ const updateRoomType = asyncHandler(async (req, res) => {
   const roomType = await RoomType.findById(req.params.roomTypeId).populate('hotel');
   if (!roomType) throw new ApiError(404, 'Room type not found');
   assertOwnsHotel(roomType.hotel, req.user);
-  Object.assign(roomType, req.body);
+  Object.assign(roomType, pick(req.body, ROOM_FIELDS));
   await roomType.save();
   res.json({ success: true, data: roomType });
 });
@@ -49,7 +73,7 @@ const addService = asyncHandler(async (req, res) => {
   const hotel = await Hotel.findById(req.params.hotelId);
   if (!hotel) throw new ApiError(404, 'Hotel not found');
   assertOwnsHotel(hotel, req.user);
-  const service = await Service.create({ ...req.body, hotel: hotel._id });
+  const service = await Service.create({ ...pick(req.body, SERVICE_FIELDS), hotel: hotel._id });
   res.status(201).json({ success: true, data: service });
 });
 

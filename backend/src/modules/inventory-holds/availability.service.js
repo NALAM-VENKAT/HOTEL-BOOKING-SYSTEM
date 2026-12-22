@@ -5,7 +5,7 @@ const InventoryHold = require('../../models/InventoryHold');
 
 /**
  * Computes how many units of a room type are free for a given date range.
- * "Free" = totalUnits - (confirmed/pending bookings overlapping the range)
+ * "Free" = totalUnits - (confirmed bookings overlapping the range)
  *                     - (active, unexpired holds overlapping the range)
  *
  * Date-range overlap rule: two ranges [aIn, aOut) and [bIn, bOut) overlap if
@@ -16,19 +16,20 @@ async function getAvailableUnits(roomTypeId, checkIn, checkOut, session = null) 
   const roomType = await RoomType.findById(roomTypeId).session(session);
   if (!roomType) throw new Error('Room type not found');
 
-  const overlapQuery = { checkIn: { $lt: checkOut }, checkOut: { $gt: checkIn } };
+  const overlapQuery = { checkIn: { $lt: new Date(checkOut) }, checkOut: { $gt: new Date(checkIn) } };
 
-  // sum quantities booked in overlapping, non-cancelled bookings for this room type
-  const bookedRooms = await BookingRoom.find({ roomType: roomTypeId })
-    .populate({
-      path: 'booking',
-      match: { status: { $in: ['pending_payment', 'confirmed'] }, ...overlapQuery },
-    })
+  // Only CONFIRMED bookings count here. A booking awaiting payment is already
+  // represented by its active inventory hold; counting both double-counted it.
+  const overlappingBookings = await Booking.find({ status: 'confirmed', ...overlapQuery })
+    .select('_id')
     .session(session);
-
-  const bookedUnits = bookedRooms
-    .filter((br) => br.booking) // populate match filters out non-matching bookings to null
-    .reduce((sum, br) => sum + br.quantity, 0);
+  const bookedRooms = overlappingBookings.length
+    ? await BookingRoom.find({
+        roomType: roomTypeId,
+        booking: { $in: overlappingBookings.map((b) => b._id) },
+      }).session(session)
+    : [];
+  const bookedUnits = bookedRooms.reduce((sum, br) => sum + br.quantity, 0);
 
   // sum quantities in active, unexpired holds for this room type
   const activeHolds = await InventoryHold.find({

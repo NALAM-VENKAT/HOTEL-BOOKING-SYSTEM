@@ -19,6 +19,7 @@ const roomTypeSchema = new mongoose.Schema(
     features: [{ type: String }], // AC, Balcony, Bathtub, Kitchen, Work Desk
     images: [{ type: String }],
     isActive: { type: Boolean, default: true },
+    holdVersion: { type: Number, default: 0 }, // bumped by every hold; forces concurrent holds to conflict
   },
   { timestamps: true }
 );

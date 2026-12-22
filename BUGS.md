@@ -3,16 +3,16 @@
 [run] = reproduced against a temporary local database. [code] = found by reading the code, not run.
 
 ## Critical
-1. [run] Overbooking: 8 concurrent requests for the last room all succeeded (5/5 trials). `backend/src/modules/inventory-holds/hold.service.js`
+- [x] 1. [run] Overbooking: 8 concurrent requests for the last room all succeeded (5/5 trials). `backend/src/modules/inventory-holds/hold.service.js`
    Fix: inside the transaction, also write to a shared document (e.g. a version counter on RoomType) so concurrent holds conflict and retry.
-2. [run] Negative room quantity is accepted (total -6720, availability rose from 2 to 8). Service quantity and guests are not validated either. `bookings/booking.controller.js`
+- [x] 2. [run] Negative room quantity is accepted (total -6720, availability rose from 2 to 8). Service quantity and guests are not validated either. `bookings/booking.controller.js`
    Fix: require positive integers for all three.
-3. [run] Hotel owners can set status=approved, avgRating, reviewCount and isFeatured on their own hotel, on create and update. `hotel-admin/hotelAdmin.controller.js`
+- [x] 3. [run] Hotel owners can set status=approved, avgRating, reviewCount and isFeatured on their own hotel, on create and update. `hotel-admin/hotelAdmin.controller.js`
    Fix: whitelist editable fields.
-4. [code] Same mass assignment on room types: an owner can change `hotel` and move a room type to another property. `updateRoomType`
-5. [run] Unpaid bookings stay `pending_payment` forever and keep blocking the room after the hold expires. `inventory-holds/`
+- [x] 4. [code] Same mass assignment on room types: an owner can change `hotel` and move a room type to another property. `updateRoomType`
+- [x] 5. [run] Unpaid bookings stay `pending_payment` forever and keep blocking the room after the hold expires. `inventory-holds/`
    Fix: expire the booking when its hold lapses.
-6. [run] A booking can still be paid after its hold expired. `payments/payment.controller.js`
+- [x] 6. [run] A booking can still be paid after its hold expired. `payments/payment.controller.js`
 
 ## High
 7. [run] Refund is always 0 when cancelling a paid booking: status is overwritten before it is checked. `cancelBooking`

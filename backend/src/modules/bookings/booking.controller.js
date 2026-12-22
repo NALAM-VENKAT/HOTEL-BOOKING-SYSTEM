@@ -20,6 +20,12 @@ const { nightsBetween, priceService, calculateTaxes } = require('./pricing.util'
  * in status 'pending_payment'. If ANY room line fails to get a hold (e.g.
  * sold out), all holds created so far in this request are rolled back.
  */
+function requirePositiveInt(value, label) {
+  if (!Number.isInteger(value) || value < 1) {
+    throw new ApiError(400, `${label} must be a positive whole number`);
+  }
+}
+
 const createBooking = asyncHandler(async (req, res) => {
   const { hotelId, checkIn, checkOut, guests, rooms } = req.body;
 
@@ -29,7 +35,22 @@ const createBooking = asyncHandler(async (req, res) => {
   const nights = nightsBetween(checkIn, checkOut);
   if (nights < 1) throw new ApiError(400, 'checkOut must be after checkIn');
 
+  const guestCount = guests === undefined ? 1 : guests;
+  requirePositiveInt(guestCount, 'guests');
+  if (!Array.isArray(rooms)) throw new ApiError(400, 'rooms must be an array');
+  for (const line of rooms) {
+    if (!line || typeof line !== 'object') throw new ApiError(400, 'Invalid room line');
+    if (line.quantity !== undefined) requirePositiveInt(line.quantity, 'room quantity');
+    if (line.services !== undefined && !Array.isArray(line.services)) {
+      throw new ApiError(400, 'services must be an array');
+    }
+    for (const svc of line.services || []) {
+      if (svc.quantity !== undefined) requirePositiveInt(svc.quantity, 'service quantity');
+    }
+  }
+
   const createdHolds = [];
+  let bookingExpiresAt = null;
   const bookingRoomsData = [];
   let roomsTotal = 0;
   let servicesTotal = 0;
@@ -50,6 +71,7 @@ const createBooking = asyncHandler(async (req, res) => {
         customerId: req.user._id,
       });
       createdHolds.push(hold._id);
+      if (!bookingExpiresAt || hold.expiresAt < bookingExpiresAt) bookingExpiresAt = hold.expiresAt;
 
       const roomSubtotal = roomType.basePricePerNight * quantity * nights;
       roomsTotal += roomSubtotal;
@@ -61,7 +83,7 @@ const createBooking = asyncHandler(async (req, res) => {
         if (!service) continue;
         const { unitPrice, subtotal } = priceService(service, {
           roomQuantity: quantity,
-          guests: guests || 1,
+          guests: guestCount,
           nights,
           serviceQty: svcReq.quantity || 1,
         });
@@ -87,10 +109,11 @@ const createBooking = asyncHandler(async (req, res) => {
       hotel: hotelId,
       checkIn,
       checkOut,
-      guests: guests || 1,
+      guests: guestCount,
       pricing: { roomsTotal, servicesTotal, taxes, grandTotal },
       status: 'pending_payment',
       inventoryHolds: createdHolds,
+      expiresAt: bookingExpiresAt,
     });
 
     const bookingRooms = await BookingRoom.insertMany(
