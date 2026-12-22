@@ -1,0 +1,33 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-paper text-ink font-sans antialiased;
+  }
+  h1, h2, h3, h4 {
+    @apply font-display;
+  }
+}
+
+/* signature element: perforated "boarding pass" stub edge, used on the
+   booking review + confirmation cards to tie the whole flow back to travel */
+.stub-edge {
+  position: relative;
+}
+.stub-edge::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 1px;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    #d3e6df 0,
+    #d3e6df 8px,
+    transparent 8px,
+    transparent 16px
+  );
+}

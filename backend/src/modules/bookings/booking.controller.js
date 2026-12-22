@@ -1,0 +1,157 @@
+const mongoose = require('mongoose');
+const Booking = require('../../models/Booking');
+const BookingRoom = require('../../models/BookingRoom');
+const RoomType = require('../../models/RoomType');
+const Service = require('../../models/Service');
+const ApiError = require('../../utils/ApiError');
+const asyncHandler = require('../../utils/asyncHandler');
+const { createHold, releaseHold, convertHold } = require('../inventory-holds/hold.service');
+const { nightsBetween, priceService, calculateTaxes } = require('./pricing.util');
+
+/**
+ * POST /api/bookings
+ * body: {
+ *   hotelId, checkIn, checkOut, guests,
+ *   rooms: [ { roomTypeId, quantity, services: [{ serviceId, quantity }] } ]
+ * }
+ *
+ * Creates temporary inventory holds for every room line (atomically per line),
+ * prices the whole booking, and creates the Booking + BookingRoom documents
+ * in status 'pending_payment'. If ANY room line fails to get a hold (e.g.
+ * sold out), all holds created so far in this request are rolled back.
+ */
+const createBooking = asyncHandler(async (req, res) => {
+  const { hotelId, checkIn, checkOut, guests, rooms } = req.body;
+
+  if (!hotelId || !checkIn || !checkOut || !rooms || !rooms.length) {
+    throw new ApiError(400, 'hotelId, checkIn, checkOut and at least one room are required');
+  }
+  const nights = nightsBetween(checkIn, checkOut);
+  if (nights < 1) throw new ApiError(400, 'checkOut must be after checkIn');
+
+  const createdHolds = [];
+  const bookingRoomsData = [];
+  let roomsTotal = 0;
+  let servicesTotal = 0;
+
+  try {
+    for (const line of rooms) {
+      const roomType = await RoomType.findById(line.roomTypeId);
+      if (!roomType) throw new ApiError(404, `Room type ${line.roomTypeId} not found`);
+
+      const quantity = line.quantity || 1;
+
+      // this is the atomic, race-condition-safe step (section 18)
+      const hold = await createHold({
+        roomTypeId: roomType._id,
+        quantity,
+        checkIn,
+        checkOut,
+        customerId: req.user._id,
+      });
+      createdHolds.push(hold._id);
+
+      const roomSubtotal = roomType.basePricePerNight * quantity * nights;
+      roomsTotal += roomSubtotal;
+
+      // price attached services for this room line
+      const serviceLines = [];
+      for (const svcReq of line.services || []) {
+        const service = await Service.findById(svcReq.serviceId);
+        if (!service) continue;
+        const { unitPrice, subtotal } = priceService(service, {
+          roomQuantity: quantity,
+          guests: guests || 1,
+          nights,
+          serviceQty: svcReq.quantity || 1,
+        });
+        servicesTotal += subtotal;
+        serviceLines.push({ service: service._id, quantity: svcReq.quantity || 1, unitPrice, subtotal });
+      }
+
+      bookingRoomsData.push({
+        roomType: roomType._id,
+        quantity,
+        pricePerNight: roomType.basePricePerNight,
+        nights,
+        subtotal: roomSubtotal,
+        services: serviceLines,
+      });
+    }
+
+    const taxes = calculateTaxes(roomsTotal + servicesTotal);
+    const grandTotal = roomsTotal + servicesTotal + taxes;
+
+    const booking = await Booking.create({
+      customer: req.user._id,
+      hotel: hotelId,
+      checkIn,
+      checkOut,
+      guests: guests || 1,
+      pricing: { roomsTotal, servicesTotal, taxes, grandTotal },
+      status: 'pending_payment',
+      inventoryHolds: createdHolds,
+    });
+
+    const bookingRooms = await BookingRoom.insertMany(
+      bookingRoomsData.map((br) => ({ ...br, booking: booking._id }))
+    );
+
+    res.status(201).json({ success: true, data: { booking, rooms: bookingRooms } });
+  } catch (err) {
+    // roll back any holds already created in this request before failing
+    await Promise.all(createdHolds.map((id) => releaseHold(id)));
+    throw err;
+  }
+});
+
+const getMyBookings = asyncHandler(async (req, res) => {
+  const bookings = await Booking.find({ customer: req.user._id })
+    .populate('hotel', 'name location images')
+    .sort('-createdAt');
+  res.json({ success: true, data: bookings });
+});
+
+const getBookingById = asyncHandler(async (req, res) => {
+  const booking = await Booking.findById(req.params.id).populate('hotel');
+  if (!booking) throw new ApiError(404, 'Booking not found');
+  if (
+    String(booking.customer) !== String(req.user._id) &&
+    !['hotel_admin', 'platform_admin'].includes(req.user.role)
+  ) {
+    throw new ApiError(403, 'Not authorized to view this booking');
+  }
+  const rooms = await BookingRoom.find({ booking: booking._id }).populate('roomType');
+  res.json({ success: true, data: { booking, rooms } });
+});
+
+/**
+ * PATCH /api/bookings/:id/cancel
+ * Releases converted holds is not needed (booking already confirmed removes
+ * the need for holds), but we record cancellation and free the room by
+ * simply flipping status - availability.service.js excludes cancelled
+ * bookings from its overlap query automatically.
+ */
+const cancelBooking = asyncHandler(async (req, res) => {
+  const booking = await Booking.findById(req.params.id);
+  if (!booking) throw new ApiError(404, 'Booking not found');
+  if (String(booking.customer) !== String(req.user._id)) {
+    throw new ApiError(403, 'Not authorized to cancel this booking');
+  }
+  if (!['pending_payment', 'confirmed'].includes(booking.status)) {
+    throw new ApiError(400, `Booking cannot be cancelled from status '${booking.status}'`);
+  }
+
+  booking.status = 'cancelled';
+  booking.cancellation = {
+    cancelledAt: new Date(),
+    reason: req.body.reason || 'Cancelled by customer',
+    refundAmount: booking.status === 'confirmed' ? booking.pricing.grandTotal : 0,
+  };
+  await booking.save();
+  await Promise.all((booking.inventoryHolds || []).map((id) => releaseHold(id)));
+
+  res.json({ success: true, data: booking });
+});
+
+module.exports = { createBooking, getMyBookings, getBookingById, cancelBooking };
