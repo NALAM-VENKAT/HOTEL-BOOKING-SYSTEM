@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="360" viewBox="0 0 1280 360" role="img" aria-label="StayHub: hotel booking platform">
+<rect width="1280" height="360" rx="24" fill="#0c2b25"/>
+<g stroke="#15403a" stroke-width="1"><path d="M0 90H1280M0 180H1280M0 270H1280M160 0V360M320 0V360M480 0V360M640 0V360M800 0V360M960 0V360M1120 0V360"/></g>
+<g fill="none" stroke="#8fc4b1">
+<circle cx="1040" cy="180" r="150" opacity=".15"/><circle cx="1040" cy="180" r="118" opacity=".25"/>
+<path d="M960 270V100q0-10 10-10h140q10 0 10 10v170M920 270V170h40M1120 150h40v120M890 270h300" stroke-width="3"/>
+</g>
+<g fill="#1f6f5c">
+<path d="M982 112h28v24h-28zM1026 112h28v24h-28zM1070 112h28v24h-28zM982 152h28v24h-28zM1070 152h28v24h-28zM982 192h28v24h-28zM1026 192h28v24h-28z"/>
+<path d="M932 184h18v20h-18zM932 220h18v20h-18zM1132 166h18v20h-18zM1132 202h18v20h-18zM1132 238h18v20h-18z"/>
+</g>
+<path d="M1026 152h28v24h-28zM1070 192h28v24h-28z" fill="#e0b23d"/>
+<path d="M1020 270v-32q0-20 20-20t20 20v32" fill="none" stroke="#e0b23d" stroke-width="4"/>
+<circle cx="1120" cy="90" r="26" fill="#d4a017"/><path d="M1108 90l9 9 16-18" fill="none" stroke="#0c2b25" stroke-width="6"/>
+<g font-family="Segoe UI,Inter,Arial,sans-serif">
+<text x="80" y="118" fill="#e0b23d" font-size="20" letter-spacing="6">FULL-STACK BOOKING PLATFORM</text>
+<text x="76" y="200" fill="#faf7f2" font-size="84" font-weight="700">StayHub<tspan fill="#e0b23d">.</tspan></text>
+<text x="80" y="248" fill="#d3e6df" font-size="28">Search, reserve and manage hotel stays without double-booking</text>
+<text x="80" y="292" fill="#8fb3a7" font-size="19">React  ·  Express  ·  MongoDB  ·  Inventory holds  ·  Owner and admin consoles</text>
+</g>
+</svg>

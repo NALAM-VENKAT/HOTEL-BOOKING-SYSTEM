@@ -1,11 +1,29 @@
-# StayHub — Hotel Booking Platform
+<p align="center"><img src="docs/banner.svg" alt="StayHub: hotel booking platform" width="100%"></p>
 
-[![CI](https://github.com/NALAM-VENKAT/HOTEL-BOOKING-SYSTEM/actions/workflows/ci.yml/badge.svg)](https://github.com/NALAM-VENKAT/HOTEL-BOOKING-SYSTEM/actions/workflows/ci.yml)
-![Node.js](https://img.shields.io/badge/Node.js-22-339933?logo=nodedotjs&logoColor=white)
-![Express](https://img.shields.io/badge/Express-4-000000?logo=express&logoColor=white)
-![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)
-![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)
-![MongoDB](https://img.shields.io/badge/MongoDB-7%2B-47A248?logo=mongodb&logoColor=white)
+<p align="center">
+<b>A full-stack hotel booking platform for guests, hotel owners and platform admins.</b>
+</p>
+
+<p align="center">
+<a href="https://github.com/NALAM-VENKAT/HOTEL-BOOKING-SYSTEM/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/NALAM-VENKAT/HOTEL-BOOKING-SYSTEM/actions/workflows/ci.yml/badge.svg"></a>
+<img alt="Node.js" src="https://img.shields.io/badge/Node.js-22-339933?logo=nodedotjs&logoColor=white">
+<img alt="Express" src="https://img.shields.io/badge/Express-4-000000?logo=express&logoColor=white">
+<img alt="React" src="https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black">
+<img alt="Vite" src="https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white">
+<img alt="MongoDB" src="https://img.shields.io/badge/MongoDB-7%2B-47A248?logo=mongodb&logoColor=white">
+</p>
+
+<p align="center">
+<a href="#screenshots">Screenshots</a> ·
+<a href="#features">Features</a> ·
+<a href="#architecture">Architecture</a> ·
+<a href="#how-booking-works">Booking flow</a> ·
+<a href="#getting-started">Quick start</a> ·
+<a href="#api-reference">API</a> ·
+<a href="#known-limitations">Limitations</a>
+</p>
+
+---
 
 StayHub is a full-stack (MERN) hotel booking platform. Guests search for hotels, book several room
 types with add-on services, and pay through a simulated checkout. Hotel owners manage their property,
