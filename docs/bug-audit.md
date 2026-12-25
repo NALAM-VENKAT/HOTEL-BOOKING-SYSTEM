@@ -58,6 +58,6 @@
 
 ## Project gaps
 41. No tests, CI or git repository.
-    Partly done: git repository and a backend test suite (`cd backend && npm test`, needs `mongod` on PATH or `MONGOD_PATH`) now exist. CI is still missing; the frontend has no tests.
+    Partly done: git repository, a backend test suite (`cd backend && npm test`, needs `mongod` on PATH or `MONGOD_PATH`) and CI now exist. The frontend has no tests.
 
 Not built yet (already listed in the README): real payments, image uploads, booking changes, coupons, notifications.

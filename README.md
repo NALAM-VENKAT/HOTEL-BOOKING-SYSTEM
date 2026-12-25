@@ -1,180 +1,168 @@
-# 🏨 StayHub — Hotel Booking Platform
+# StayHub — Hotel Booking Platform
 
-A full-stack hotel booking platform (MERN) built as a portfolio-grade project,
-not a CRUD demo. Covers search/discovery, multi-room bookings, a real
-inventory-hold mechanism to prevent double-booking, mock payments, and basic
-hotel-admin / platform-admin operations.
+[![CI](https://github.com/NALAM-VENKAT/HOTEL-BOOKING-SYSTEM/actions/workflows/ci.yml/badge.svg)](https://github.com/NALAM-VENKAT/HOTEL-BOOKING-SYSTEM/actions/workflows/ci.yml)
+![Node.js](https://img.shields.io/badge/Node.js-22-339933?logo=nodedotjs&logoColor=white)
+![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)
+![MongoDB](https://img.shields.io/badge/MongoDB-7%2B-47A248?logo=mongodb&logoColor=white)
 
-## What's implemented
+A full-stack (MERN) hotel booking platform with search, multi-room bookings, inventory holds that
+prevent double-booking, mock payments, and separate hotel-owner and platform-admin consoles.
 
-**Customer flow**
-- Search with autocomplete (destinations + hotels), popular destinations, featured hotels
-- Filters (price, rating, amenities) + sorting
-- Hotel details page with live availability per room type
-- **Multi-room bookings** — one booking can contain several room types, each with its own add-on services
-- Add-on services priced by 5 different billing units (per booking / per room / per guest / per night / per room per night)
-- Booking review → temporary inventory hold → mock payment → confirmation
-- My bookings dashboard with cancellation
-- Reviews on completed/confirmed bookings
+## Features
 
-**Inventory / concurrency (the hard part, spec section 18)**
-- `InventoryHold` documents with a TTL expiry protect a room the moment a customer starts checkout
-- Hold creation happens inside a MongoDB transaction so two concurrent requests for the last room can't both succeed
-- Falls back to a best-effort non-transactional check if Mongo isn't running as a replica set (standalone dev instances don't support transactions)
-- A 60s sweeper releases holds whose TTL already lapsed, as a safety net
-- Payment confirmation is idempotent via a unique `gatewayReference`
+**Guests**
+- Search with autocomplete, popular destinations and featured hotels
+- Filters (price, rating, amenities) and sorting
+- Live room availability for the selected dates
+- Multi-room bookings, each room type with its own add-on services
+- Mock payment, resumable for unpaid bookings while the hold lasts
+- Free cancellation up to 24 hours before check-in
+- One review per completed stay
 
-**Hotel admin**
-- Register a property (goes to `pending` until approved)
-- Manage room types, services, view bookings, basic revenue/rating analytics
+**Hotel owners**
+- Register a property (published after admin approval)
+- Manage room types, prices, inventory and services
+- View bookings and basic revenue and rating analytics
 
-**Platform admin**
-- Approve/reject/suspend hotels, feature hotels on the homepage
-- User management (activate/deactivate)
+**Platform admins**
+- Approve, reject, suspend and feature hotels
+- Activate or deactivate users
 - Platform-wide revenue report
 
-**Not implemented (see "What's next" below)** — real payment gateway integration, hotel image uploads, booking modification, coupons/campaigns, notifications, full test suite, CI/CD pipeline. These were listed as later phases in the original spec (sections 22-23) and are the natural next steps.
+## Tech stack
 
-## Stack
+| Layer | Technology |
+|---|---|
+| Frontend | React 18, Vite, React Router, Tailwind CSS, Axios |
+| Backend | Node.js, Express, Mongoose, JWT, bcrypt |
+| Database | MongoDB (single-node replica set, for transactions) |
+| Tooling | Docker Compose, Node test runner, GitHub Actions |
 
-- **Backend:** Node.js, Express, MongoDB/Mongoose, JWT auth, bcrypt
-- **Frontend:** React 18, Vite, React Router, Tailwind CSS, Axios
-- **Infra:** Docker + docker-compose (Mongo runs as a single-node replica set so transactions work)
+## How double-booking is prevented
 
-## Project structure
+Starting checkout creates an `InventoryHold` with an expiry time inside a MongoDB transaction.
+Concurrent holds on the same room type conflict and retry, so two guests cannot both take the last
+room. Unpaid bookings expire with their hold, and a sweeper releases lapsed holds.
 
-```
-hotel-booking-platform/
-├── backend/
-│   └── src/
-│       ├── modules/          # one folder per feature (auth, hotels, bookings, inventory-holds, ...)
-│       ├── models/           # Mongoose schemas
-│       ├── middlewares/      # auth, role guard, error handler
-│       ├── config/
-│       ├── seed.js           # demo data
-│       ├── app.js
-│       └── server.js
-└── frontend/
-    └── src/
-        ├── pages/             # one file per route
-        ├── components/        # shared UI
-        ├── api/                # axios clients per module
-        └── context/            # AuthContext
-```
+Transactions need a replica set. Docker Compose and MongoDB Atlas provide one. On a standalone
+`mongod` the app falls back to a non-transactional check, which does not give the same guarantee.
 
-## Running locally
+## Getting started
 
-### Option A — Docker (recommended, gets replica-set Mongo for free)
+### Option A: Docker (recommended)
+
+1. Create a `.env` file next to `docker-compose.yml`:
+
+   ```env
+   JWT_SECRET=replace-with-a-long-random-string
+   ```
+
+2. Start the stack:
+
+   ```bash
+   docker compose up --build
+   ```
+
+3. Optionally load demo data. This **wipes the database**; `--force` is required because the
+   container runs in production mode.
+
+   ```bash
+   docker compose exec backend node src/seed.js --force
+   ```
+
+Open the app at http://localhost:5173. The API is at http://localhost:5000/api.
+
+### Option B: Manual
+
+Requires Node.js 22 and MongoDB.
 
 ```bash
-docker compose up --build
-```
-
-Then seed demo data once containers are up:
-```bash
-docker compose exec backend node src/seed.js
-```
-
-- Frontend: http://localhost:5173
-- Backend API: http://localhost:5000/api
-
-### Option B — Manual
-
-**Backend**
-```bash
+# Terminal 1: backend
 cd backend
-cp .env.example .env      # edit MONGO_URI if needed
+cp .env.example .env   # edit MONGO_URI and JWT_SECRET
 npm install
-npm run seed               # optional demo data
+npm run seed           # optional demo data (wipes the database)
 npm run dev
-```
 
-**Frontend**
-```bash
+# Terminal 2: frontend
 cd frontend
 npm install
 npm run dev
 ```
-Vite proxies `/api` to `http://localhost:5000` (see `vite.config.js`), so no CORS setup is needed in dev.
 
-> **Note on transactions:** the inventory-hold service uses MongoDB transactions, which require a replica set. A plain `mongod` running standalone (e.g. `brew services start mongodb-community`) does **not** support them — the code detects this and falls back to a non-transactional check, but for the real race-condition protection, run Mongo as a replica set (docker-compose does this automatically) or use MongoDB Atlas (which is always a replica set).
+Vite proxies `/api` to `http://localhost:5000` during development.
 
-## Setting up a hotel + a platform admin account
+## Accounts
 
-**Platform admin is never self-signup** (that would let anyone grant themselves control over the whole platform). It's provisioned by whoever runs the server:
-
-```bash
-cd backend
-npm run create-admin -- "Jane Doe" jane@yourcompany.com "a-strong-password"
-```
-
-Run this again with the same email any time to promote an existing user to `platform_admin`. (The seed script also creates one for you at `admin@platform.com` / `password123` — fine for local testing, not for anything real.)
-
-**Hotel owners self-signup** — on the Register page there's now an "I own a property" toggle. Signing up that way creates a `hotel_admin` account and drops the owner straight into `/hotel-admin`, where the flow is:
-
-1. **Register the property** — name, city, address, description. It's created with `status: 'pending'`.
-2. **Log in as the platform admin** (the account you just created) → Admin console → Hotels tab → filter by `pending` → **Approve**. The property is now publicly bookable.
-3. **Back in the hotel owner's account** → Property dashboard → **Rooms tab** → add each room type with its `basePricePerNight` and `totalUnits`. This is exactly the price + availability control from the spec: `basePricePerNight` is what customers pay per night, `totalUnits` is how many rooms of that type exist — the availability engine (`availability.service.js`) does the rest, computing live bookable stock per date range from that number automatically. No separate "availability calendar" screen is needed since availability is derived, not manually toggled.
-4. **Services tab** (optional) — add extras like breakfast or airport pickup, each with its own pricing unit.
-5. Prices can be changed any time by adding new room types or editing existing ones (`PATCH /api/hotel-admin/room-types/:roomTypeId`) — changes apply to new bookings immediately; already-confirmed bookings keep their price snapshot (see `BookingRoom.pricePerNight`).
-
-So the two accounts you need are: one platform admin (via `create-admin`) to approve hotels, and one or more hotel-owner accounts (via the Register page toggle) to actually list properties and set their own prices/inventory.
-
-## Demo accounts (after running the seed script)
+The seed script creates these accounts for **local testing only**:
 
 | Role | Email | Password |
 |---|---|---|
 | Platform admin | admin@platform.com | password123 |
-| Hotel admin (owns "The Grand Hyderabad") | owner@hotel.com | password123 |
+| Hotel owner | owner@hotel.com | password123 |
 
-Sign up as a new customer from the app itself.
+Guests sign up in the app. Hotel owners use the "I own a property" option on the Register page.
+
+Platform admins cannot self-register. Create one on the server:
+
+```bash
+cd backend
+npm run create-admin -- "Jane Doe" jane@example.com "a-strong-password"
+```
 
 ## API overview
 
-```
-POST   /api/auth/register
-POST   /api/auth/login
-GET    /api/auth/me
+All routes are prefixed with `/api`.
 
-GET    /api/hotels                       search + filter + sort
-GET    /api/hotels/featured
-GET    /api/hotels/destinations
-GET    /api/hotels/autocomplete?q=
-GET    /api/hotels/:id
-GET    /api/hotels/:id/rooms/availability?checkIn=&checkOut=
-GET    /api/hotels/:id/services
-GET    /api/hotels/:id/reviews
-POST   /api/hotels/:id/reviews           (auth)
+| Area | Endpoints | Access |
+|---|---|---|
+| Auth | `POST /auth/register`, `POST /auth/login`, `GET /auth/me` | Public / signed in |
+| Hotels | `GET /hotels`, `/hotels/featured`, `/hotels/destinations`, `/hotels/autocomplete`, `/hotels/:id` | Public |
+| Rooms and services | `GET /hotels/:id/rooms/availability`, `GET /hotels/:id/services` | Public |
+| Reviews | `GET /hotels/:id/reviews`, `POST /hotels/:id/reviews` | Public / signed in |
+| Bookings | `POST /bookings`, `GET /bookings/my`, `GET /bookings/:id`, `PATCH /bookings/:id/cancel` | Signed in |
+| Payments | `POST /payments/:bookingId/confirm` | Signed in |
+| Hotel owner | `/hotel-admin/*` | `hotel_admin`, `platform_admin` |
+| Platform admin | `/platform-admin/*` | `platform_admin` |
 
-POST   /api/bookings                      (auth) create booking + inventory hold
-GET    /api/bookings/my                   (auth)
-GET    /api/bookings/:id                  (auth)
-PATCH  /api/bookings/:id/cancel           (auth)
+## Testing
 
-POST   /api/payments/:bookingId/confirm   (auth) mock payment, idempotent
-
-POST   /api/hotel-admin/hotels                          (hotel_admin)
-PATCH  /api/hotel-admin/hotels/:hotelId
-POST   /api/hotel-admin/hotels/:hotelId/room-types
-PATCH  /api/hotel-admin/room-types/:roomTypeId
-POST   /api/hotel-admin/hotels/:hotelId/services
-GET    /api/hotel-admin/hotels/:hotelId/bookings
-GET    /api/hotel-admin/hotels/:hotelId/analytics
-
-GET    /api/platform-admin/hotels?status=            (platform_admin)
-PATCH  /api/platform-admin/hotels/:hotelId/status
-PATCH  /api/platform-admin/hotels/:hotelId/featured
-GET    /api/platform-admin/users
-PATCH  /api/platform-admin/users/:userId/active
-GET    /api/platform-admin/report
+```bash
+cd backend
+npm install
+npm test
 ```
 
-## What's next
+The tests start their own temporary MongoDB, so `mongod` must be on your `PATH` (or set
+`MONGOD_PATH` to its full path). CI runs the tests and the frontend build on every push.
 
-Following the phased plan from the original spec:
-1. **Booking modification, coupons, notifications** — the remaining post-booking customer flow
-2. **Real payment gateway** (Stripe/Razorpay) via webhooks, replacing `payment.controller.js`'s mock confirm
-3. **Testing** — unit tests for `pricing.util.js` and `availability.service.js` first (they carry the real business logic), then integration/API tests
-4. **CI/CD** — GitHub Actions running tests + building Docker images on push
-5. **Image uploads** for hotels/rooms (S3 or Cloudinary)
-6. **Rate limiting & caching** on the search endpoints (Redis) once real traffic patterns justify it — per the "don't add infra without a problem it solves" principle from the original spec
+## Project structure
+
+```
+├── backend/
+│   ├── src/
+│   │   ├── modules/       # one folder per feature
+│   │   ├── models/        # Mongoose schemas
+│   │   ├── middlewares/   # auth, roles, rate limit, errors
+│   │   ├── config/
+│   │   └── utils/
+│   └── test/              # API tests
+├── frontend/
+│   └── src/
+│       ├── pages/         # one file per route
+│       ├── components/    # shared UI
+│       ├── api/           # API clients
+│       └── context/       # auth state
+├── docs/                  # bug audit and fixes
+└── docker-compose.yml
+```
+
+## Roadmap
+
+- Real payment gateway (Stripe or Razorpay) with webhooks
+- Booking changes, coupons and notifications
+- Image uploads for hotels and rooms
+- Frontend tests
+- Search caching
+
+See the [bug audit](docs/bug-audit.md) for issues found and fixed.
