@@ -17,6 +17,7 @@ inside MongoDB transactions stop two guests from booking the same last room.
 
 ## Contents
 
+- [Screenshots](#screenshots)
 - [Features](#features)
 - [Tech stack](#tech-stack)
 - [Architecture](#architecture)
@@ -32,6 +33,29 @@ inside MongoDB transactions stop two guests from booking the same last room.
 - [Troubleshooting](#troubleshooting)
 - [Known limitations](#known-limitations)
 - [Roadmap](#roadmap)
+
+## Screenshots
+
+Taken from a local run with demo data. Click an image to enlarge it.
+
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="docs/screenshots/home.png" alt="Home page"><br><sub>Home and search</sub></td>
+    <td width="50%" align="center"><img src="docs/screenshots/search.png" alt="Search results with filters"><br><sub>Search results and filters</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><img src="docs/screenshots/hotel.png" alt="Room and extras selection"><br><sub>Choosing rooms and extras</sub></td>
+    <td width="50%" align="center"><img src="docs/screenshots/review.png" alt="Booking review"><br><sub>Reviewing the booking</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><img src="docs/screenshots/payment.png" alt="Simulated payment"><br><sub>Price breakdown and payment</sub></td>
+    <td width="50%" align="center"><img src="docs/screenshots/my-bookings.png" alt="My bookings"><br><sub>Booking history</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><img src="docs/screenshots/owner-dashboard.png" alt="Property dashboard"><br><sub>Hotel owner dashboard</sub></td>
+    <td width="50%" align="center"><img src="docs/screenshots/admin-dashboard.png" alt="Admin console"><br><sub>Platform admin console</sub></td>
+  </tr>
+</table>
 
 ## Features
 
